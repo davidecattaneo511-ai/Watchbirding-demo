@@ -5650,5 +5650,342 @@
   };
 })();
 </script>
+<!-- === BIRDGEAR RADIO (GPS + OPENSTREETMAP) === -->
+<style>
+  #bgRadioWrap {
+    position: fixed;
+    left: 14px;
+    bottom: 16px;
+    z-index: 950;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(24, 24, 23, 0.92);
+    color: #f5f5f2;
+    padding: 8px 12px;
+    border-radius: 999px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 12px;
+    backdrop-filter: blur(8px);
+    max-width: calc(100vw - 92px);
+  }
+  #bgRadioToggle {
+    background: #f5f5f2;
+    color: #181817;
+    border: none;
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-weight: 700;
+    font-size: 11px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  #bgRadioToggle.active {
+    background: #22c55e;
+    color: #052e16;
+  }
+  #bgRadioInfo {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    line-height: 1.2;
+  }
+  #bgRadioZone {
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #bgRadioStatus {
+    font-size: 10px;
+    opacity: 0.75;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #bgRadioRefresh {
+    background: transparent;
+    color: #f5f5f2;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 50%;
+    width: 26px;
+    height: 26px;
+    font-size: 12px;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+</style>
+
+<div id="bgRadioWrap">
+  <button id="bgRadioToggle" type="button">♪ Radio OFF</button>
+  <div id="bgRadioInfo">
+    <span id="bgRadioZone">BirdGear Radio</span>
+    <span id="bgRadioStatus">Tocca per attivare GPS</span>
+  </div>
+  <button id="bgRadioRefresh" type="button" title="Riscansiona zona ora">↻</button>
+</div>
+
+<script>
+(function initBirdGearRadio() {
+  const AUDIO_DIR = './audio/radio/';
+  const TRANSITION_SFX = AUDIO_DIR + 'transizione.mp3';
+
+  // Coordinate "Paese Natale" (Lazzate) e raggio in metri
+  const HOME_LAT = 45.673;
+  const HOME_LON = 9.082;
+  const HOME_RADIUS_M = 800;
+
+  // Frequenza di riscanning: controlla ogni 45s, ma interroga OSM solo se ti sei spostato > 120m
+  const RESCAN_INTERVAL_MS = 45000;
+  const MIN_MOVE_METERS = 120;
+  const TARGET_VOLUME = 0.55;
+
+  const ZONES = {
+    casa:            { label: 'Paese Natale',       file: 'casa.mp3' },
+    oasi:            { label: 'Oasi / Riserva',     file: 'oasi.mp3' },
+    palude:          { label: 'Palude / Canneto',   file: 'palude.mp3' },
+    lago:            { label: 'Lago / Stagno',      file: 'lago.mp3' },
+    fiume:           { label: 'Fiume / Torrente',   file: 'fiume.mp3' },
+    mare:            { label: 'Mare / Costa',       file: 'mare.mp3' },
+    montagna:        { label: 'Montagna / Vetta',   file: 'montagna.mp3' },
+    bosco:           { label: 'Bosco / Foresta',    file: 'bosco.mp3' },
+    parco:           { label: 'Parco Urbano',       file: 'parco.mp3' },
+    storico:         { label: 'Luogo Storico',      file: 'storico.mp3' },
+    stazione:        { label: 'Stazione / Porto',   file: 'stazione.mp3' },
+    negozio:         { label: 'Centro / Mercato',   file: 'negozio.mp3' },
+    campagna:        { label: 'Campagna / Brughiera', file: 'campagna.mp3' },
+    citta:           { label: 'Grande Città',       file: 'citta.mp3' },
+    paese:           { label: 'Paese / Borgo',      file: 'paese.mp3' },
+    percorso_giorno: { label: 'Percorso (Giorno)',  file: 'percorso_giorno.mp3' },
+    percorso_notte:  { label: 'Percorso (Notte)',   file: 'percorso_notte.mp3' }
+  };
+
+  const toggleBtn = document.getElementById('bgRadioToggle');
+  const refreshBtn = document.getElementById('bgRadioRefresh');
+  const zoneEl = document.getElementById('bgRadioZone');
+  const statusEl = document.getElementById('bgRadioStatus');
+
+  const bgm = new Audio();
+  bgm.loop = true;
+  bgm.volume = TARGET_VOLUME;
+
+  const sfx = new Audio(TRANSITION_SFX);
+  sfx.preload = 'auto';
+  sfx.volume = 0.8;
+
+  let isRadioOn = false;
+  let currentZoneKey = null;
+  let lastLat = null;
+  let lastLon = null;
+  let scanTimer = null;
+  let isScanning = false;
+
+  // Distanza Haversine in metri
+  function distanceMeters(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const toRad = d => (d * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 +
+              Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  // Sblocco audio per iOS Safari/Chrome al primo tap
+  function unlockAudio() {
+    [bgm, sfx].forEach(a => {
+      const prevMuted = a.muted;
+      a.muted = true;
+      a.play().then(() => { a.pause(); a.muted = prevMuted; }).catch(() => { a.muted = prevMuted; });
+    });
+  }
+
+  function fadeVolume(audio, toVol, durationMs = 600) {
+    return new Promise(resolve => {
+      const startVol = audio.volume;
+      const steps = 15;
+      const stepTime = durationMs / steps;
+      let i = 0;
+      const iv = setInterval(() => {
+        i++;
+        audio.volume = Math.max(0, Math.min(1, startVol + (toVol - startVol) * (i / steps)));
+        if (i >= steps) {
+          clearInterval(iv);
+          resolve();
+        }
+      }, stepTime);
+    });
+  }
+
+  async function switchZone(newKey, placeName = '') {
+    const z = ZONES[newKey] || ZONES.percorso_giorno;
+    const isChange = currentZoneKey !== null && currentZoneKey !== newKey;
+    currentZoneKey = newKey;
+
+    zoneEl.textContent = placeName ? `${z.label} · ${placeName}` : z.label;
+    statusEl.textContent = `♪ ${z.file}`;
+
+    const nextSrc = AUDIO_DIR + z.file;
+
+    // Se cambia zona, sfuma e riproduce il suono di transizione
+    if (isChange && !bgm.paused) {
+      await fadeVolume(bgm, 0, 500);
+      bgm.pause();
+      try {
+        sfx.currentTime = 0;
+        await sfx.play();
+        await new Promise(r => setTimeout(r, 900));
+      } catch (_) {}
+    }
+
+    if (!isRadioOn) return;
+
+    bgm.src = nextSrc;
+    bgm.volume = 0;
+    bgm.onerror = () => {
+      statusEl.textContent = `File mancante: audio/radio/${z.file}`;
+    };
+
+    try {
+      await bgm.play();
+      await fadeVolume(bgm, TARGET_VOLUME, 700);
+    } catch (_) {
+      statusEl.textContent = `Carica: audio/radio/${z.file}`;
+    }
+  }
+
+  // Classifica i tag OSM raccolti entro 250m secondo gerarchia di priorità
+  function pickZoneFromOsmElements(elements, nominatimData) {
+    const has = (fn) => elements.some(el => el.tags && fn(el.tags));
+
+    if (has(t => t.leisure === 'nature_reserve' || t.boundary === 'protected_area')) return 'oasi';
+    if (has(t => t.natural === 'wetland' || Boolean(t.wetland))) return 'palude';
+    if (has(t => t.natural === 'water' || ['lake', 'pond', 'reservoir'].includes(t.water))) return 'lago';
+    if (has(t => ['river', 'stream', 'canal'].includes(t.waterway))) return 'fiume';
+    if (has(t => ['coastline', 'beach', 'bay'].includes(t.natural))) return 'mare';
+    if (has(t => ['peak', 'cliff', 'glacier', 'ridge', 'bare_rock'].includes(t.natural) || t.mountain_pass === 'yes')) return 'montagna';
+    if (has(t => t.natural === 'wood' || t.landuse === 'forest')) return 'bosco';
+    if (has(t => ['park', 'garden'].includes(t.leisure))) return 'parco';
+    if (has(t => ['castle', 'ruins', 'monument'].includes(t.historic) || t.tourism === 'museum' || t.amenity === 'place_of_worship')) return 'storico';
+    if (has(t => t.railway === 'station' || t.amenity === 'ferry_terminal' || t.aeroway === 'aerodrome')) return 'stazione';
+    if (has(t => ['mall', 'supermarket'].includes(t.shop) || t.amenity === 'marketplace')) return 'negozio';
+    if (has(t => ['farmland', 'meadow', 'vineyard', 'orchard'].includes(t.landuse) || ['heath', 'grassland'].includes(t.natural))) return 'campagna';
+
+    const addr = nominatimData?.address || {};
+    if (has(t => ['commercial', 'retail'].includes(t.landuse)) || addr.city) return 'citta';
+    if (has(t => t.landuse === 'residential') || addr.town || addr.village) return 'paese';
+
+    const hour = new Date().getHours();
+    return (hour >= 20 || hour < 6) ? 'percorso_notte' : 'percorso_giorno';
+  }
+
+  async function scanLocation(force = false) {
+    if (!isRadioOn || isScanning) return;
+    if (!('geolocation' in navigator)) {
+      statusEl.textContent = 'GPS non supportato';
+      return;
+    }
+
+    isScanning = true;
+    statusEl.textContent = 'Scansione GPS...';
+
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      try {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+
+        // Se non è forzato e ti sei spostato meno di 120m, mantiene la zona attuale
+        if (!force && lastLat !== null && distanceMeters(lastLat, lastLon, lat, lon) < MIN_MOVE_METERS) {
+          const z = ZONES[currentZoneKey];
+          if (z) statusEl.textContent = `♪ ${z.file}`;
+          isScanning = false;
+          return;
+        }
+
+        lastLat = lat;
+        lastLon = lon;
+
+        // 1. Controllo prioritario "Paese Natale"
+        if (distanceMeters(lat, lon, HOME_LAT, HOME_LON) <= HOME_RADIUS_M) {
+          await switchZone('casa', 'Lazzate');
+          isScanning = false;
+          return;
+        }
+
+        statusEl.textContent = 'Analisi mappa OSM...';
+
+        // 2. Query leggera Overpass (raggio 250m) + Nominatim in parallelo
+        const overpassQuery =
+          `[out:json][timeout:8];(` +
+          `nwr(around:250,${lat},${lon})[natural];` +
+          `nwr(around:250,${lat},${lon})[waterway];` +
+          `nwr(around:250,${lat},${lon})[landuse];` +
+          `nwr(around:250,${lat},${lon})[leisure];` +
+          `nwr(around:250,${lat},${lon})[historic];` +
+          `nwr(around:250,${lat},${lon})[amenity~"place_of_worship|ferry_terminal|marketplace"];` +
+          `nwr(around:250,${lat},${lon})[railway=station];` +
+          `nwr(around:250,${lat},${lon})[shop~"mall|supermarket"];` +
+          `);out tags 40;`;
+
+        const [ovRes, nomRes] = await Promise.all([
+          fetch('https://overpass-api.de/api/interpreter', {
+            method: 'POST',
+            body: 'data=' + encodeURIComponent(overpassQuery)
+          }).then(r => r.ok ? r.json() : { elements: [] }).catch(() => ({ elements: [] })),
+          fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=14`)
+            .then(r => r.ok ? r.json() : null).catch(() => null)
+        ]);
+
+        const zoneKey = pickZoneFromOsmElements(ovRes.elements || [], nomRes);
+        const placeName = nomRes?.address?.village || nomRes?.address?.town || nomRes?.address?.city || nomRes?.address?.suburb || '';
+
+        if (zoneKey !== currentZoneKey) {
+          await switchZone(zoneKey, placeName);
+        } else {
+          const z = ZONES[currentZoneKey];
+          statusEl.textContent = `♪ ${z.file}`;
+        }
+      } catch (err) {
+        statusEl.textContent = 'Errore rete OSM (riprovo tra 45s)';
+      } finally {
+        isScanning = false;
+      }
+    }, (err) => {
+      statusEl.textContent = `GPS negato/errore (${err.code})`;
+      isScanning = false;
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 });
+  }
+
+  toggleBtn.onclick = () => {
+    isRadioOn = !isRadioOn;
+    if (isRadioOn) {
+      unlockAudio();
+      toggleBtn.textContent = '♪ Radio ON';
+      toggleBtn.classList.add('active');
+      refreshBtn.style.display = 'flex';
+      scanLocation(true);
+      scanTimer = setInterval(() => scanLocation(false), RESCAN_INTERVAL_MS);
+    } else {
+      toggleBtn.textContent = '♪ Radio OFF';
+      toggleBtn.classList.remove('active');
+      refreshBtn.style.display = 'none';
+      clearInterval(scanTimer);
+      scanTimer = null;
+      bgm.pause();
+      currentZoneKey = null;
+      lastLat = null;
+      lastLon = null;
+      zoneEl.textContent = 'BirdGear Radio';
+      statusEl.textContent = 'In pausa';
+    }
+  };
+
+  refreshBtn.onclick = () => scanLocation(true);
+})();
+</script>
 </body>
 </html>
