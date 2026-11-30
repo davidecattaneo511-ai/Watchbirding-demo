@@ -651,6 +651,9 @@
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.min.js"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -6231,6 +6234,27 @@
     border: 3px solid #ffffff;
     box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.28);
   }
+  /* Cluster minimali in stile WatchBirding */
+  .wb-cluster-pin {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #181817;
+    color: #f5f5f2;
+    border: 2.5px solid #ffffff;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    font-weight: 800;
+  }
+  [data-theme="dark"] .wb-cluster-pin {
+    background: #f5f5f2;
+    color: #181817;
+    border-color: #181817;
+  }
 </style>
 
 <section id="wbViewMappa" class="wb-extra-view">
@@ -6396,7 +6420,20 @@ function createStickerIcon(sp) {
       attribution: '&copy; OpenStreetMap',
       maxZoom: 19
     }).addTo(map);
-    markersLayer = L.layerGroup().addTo(map);
+    markersLayer = (typeof L.markerClusterGroup === 'function')
+      ? L.markerClusterGroup({
+          maxClusterRadius: 48,
+          spiderfyOnMaxZoom: true,
+          showCoverageOnHover: false,
+          spiderfyDistanceMultiplier: 1.5,
+          iconCreateFunction: (cluster) => L.divIcon({
+            html: `<div class="wb-cluster-pin">${cluster.getChildCount()}</div>`,
+            className: '',
+            iconSize: [38, 38],
+            iconAnchor: [19, 19]
+          })
+        }).addTo(map)
+      : L.layerGroup().addTo(map);
     locateUser(false);
     renderBoxMode();
   }
