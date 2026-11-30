@@ -5979,7 +5979,7 @@
   [data-theme="dark"] .wb-radio-btn.primary.active { background: #22c55e; color: #052e16; }
 </style>
 
-<!-- === SEZIONE RADAR (ERBA ALTA DINAMICA + STANDARD MERLIN 10KM/21G) === -->
+<!-- === SEZIONE RADAR (ERBA ALTA + CALCOLO IBRIDO + ANIMAZIONI SCALATE) === -->
 <style>
   #wbViewRadar { max-width: 720px; }
   .wb-radar-shell { display: flex; flex-direction: column; gap: 16px; }
@@ -6037,45 +6037,19 @@
     justify-content: space-between;
   }
 
-  /* 1. Arena Erba Alta (Top 5 che saltellano liberamente) */
-  .wb-radar-arena {
-    position: relative;
-    width: 100%;
-    height: 210px;
+  /* 1. Griglia Erba Alta (Top 5 ordinati e grandi) */
+  .wb-radar-top-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+    gap: 14px 8px;
+    padding: 16px 10px 12px;
     border-radius: 18px;
-    overflow: hidden;
-    background: radial-gradient(circle at 50% 60%, rgba(24, 24, 23, 0.04), rgba(24, 24, 23, 0.01));
+    background: rgba(24, 24, 23, 0.03);
     border: 1px dashed rgba(24, 24, 23, 0.18);
   }
-  [data-theme="dark"] .wb-radar-arena {
-    background: radial-gradient(circle at 50% 60%, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.01));
+  [data-theme="dark"] .wb-radar-top-grid {
+    background: rgba(255, 255, 255, 0.03);
     border-color: rgba(255, 255, 255, 0.16);
-  }
-  .wb-roam-bird {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 78px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    cursor: pointer;
-    user-select: none;
-    will-change: transform;
-  }
-  .wb-roam-sprite {
-    width: 68px;
-    height: 68px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: transform 0.18s ease;
-  }
-  .wb-roam-sprite img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.22));
   }
 
   /* 2. Griglie sottostanti (Probabile / Improbabile) */
@@ -6129,48 +6103,68 @@
   }
 
   .wb-radar-sprite {
-    width: 50px;
-    height: 50px;
+    width: 68px;
+    height: 68px;
     display: flex;
     align-items: center;
     justify-content: center;
+    transform-origin: bottom center;
   }
   .wb-radar-sprite img {
     width: 100%;
     height: 100%;
     object-fit: contain;
-    filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.16));
+    filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.2));
+  }
+  .wb-radar-item.is-small .wb-radar-sprite {
+    width: 50px;
+    height: 50px;
   }
 
-  /* Animazione Probabile (il saltello precedente) */
-  @keyframes wbGrassHop {
-    0%, 72%, 100% { transform: translateY(0) scale(1); }
-    80% { transform: translateY(-9px) scale(1.04); }
-    88% { transform: translateY(0) scale(0.96); }
-    94% { transform: translateY(-4px) scale(1.02); }
+  /* LIVELLO 1 — ERBA ALTA: saltelli sul posto + scuotimento */
+  @keyframes wbErbaAltaHopShake {
+    0%, 58%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+    64% { transform: translateY(-11px) rotate(-6deg) scale(1.05); }
+    70% { transform: translateY(0) rotate(5deg) scale(0.96); }
+    76% { transform: translateY(-8px) rotate(-5deg) scale(1.03); }
+    82% { transform: translateY(0) rotate(4deg) scale(0.98); }
+    88% { transform: translateY(-3px) rotate(-2deg) scale(1); }
   }
-  .wb-radar-item.is-prob .wb-radar-sprite {
-    animation: wbGrassHop 2.2s ease-in-out infinite;
+  .wb-radar-item.is-top .wb-radar-sprite {
+    animation: wbErbaAltaHopShake 2.1s ease-in-out infinite;
     animation-delay: var(--hop-delay, 0s);
   }
 
-  /* Animazione Improbabile (molto contenuta) */
-  @keyframes wbSubtleBreath {
-    0%, 100% { transform: translateY(0) scale(1); }
-    50% { transform: translateY(-2px) scale(1.015); }
+  /* LIVELLO 2 — PROBABILE: saltelli sul posto */
+  @keyframes wbProbHop {
+    0%, 70%, 100% { transform: translateY(0) scale(1); }
+    78% { transform: translateY(-7px) scale(1.03); }
+    86% { transform: translateY(0) scale(0.97); }
+    92% { transform: translateY(-3px) scale(1.01); }
+  }
+  .wb-radar-item.is-prob .wb-radar-sprite {
+    animation: wbProbHop 2.5s ease-in-out infinite;
+    animation-delay: var(--hop-delay, 0s);
+  }
+
+  /* LIVELLO 3 — IMPROBABILE: piccoli saltelli contenuti */
+  @keyframes wbImprobMiniHop {
+    0%, 82%, 100% { transform: translateY(0); }
+    89% { transform: translateY(-3px); }
+    95% { transform: translateY(0); }
   }
   .wb-radar-item.is-improb .wb-radar-sprite {
-    animation: wbSubtleBreath 3.6s ease-in-out infinite;
+    animation: wbImprobMiniHop 3.4s ease-in-out infinite;
     animation-delay: var(--hop-delay, 0s);
   }
 
   .wb-radar-name {
-    margin-top: 3px;
+    margin-top: 4px;
     font-size: 10px;
     font-weight: 700;
     text-align: center;
     line-height: 1.15;
-    max-width: 76px;
+    max-width: 78px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -6201,7 +6195,7 @@
         <span>Erba alta</span>
         <span id="wbRadarTopCount">0</span>
       </div>
-      <div id="wbRadarArena" class="wb-radar-arena"></div>
+      <div id="wbRadarTopGrid" class="wb-radar-top-grid"></div>
     </div>
 
     <div>
@@ -6229,7 +6223,7 @@
   const missingBtn = document.getElementById('wbRadarMissingBtn');
   const refreshBtn = document.getElementById('wbRadarRefreshBtn');
 
-  const arenaEl = document.getElementById('wbRadarArena');
+  const topGrid = document.getElementById('wbRadarTopGrid');
   const probGrid = document.getElementById('wbRadarProbGrid');
   const improbGrid = document.getElementById('wbRadarImprobGrid');
   const topCount = document.getElementById('wbRadarTopCount');
@@ -6241,8 +6235,6 @@
   let onlyMissing = false;
   let lastScoredList = [];
   let hasScannedOnce = false;
-  let roamAnimId = null;
-  let roamActors = [];
 
   function getPool() {
     if (typeof ALL_EMBEDDED_DEX !== 'undefined' && ALL_EMBEDDED_DEX.length) return ALL_EMBEDDED_DEX;
@@ -6266,114 +6258,11 @@
     return seen;
   }
 
-  /* === MOTORE FISICO ERBA ALTA (TOP 5 CHE SALTELLANO LIBERAMENTE) === */
-  function stopRoamLoop() {
-    if (roamAnimId) {
-      cancelAnimationFrame(roamAnimId);
-      roamAnimId = null;
-    }
-    roamActors = [];
-  }
-
-  function startArenaRoam(top5) {
-    stopRoamLoop();
-    arenaEl.innerHTML = '';
-
-    if (!top5.length) {
-      arenaEl.innerHTML = '<div style="display:flex;height:100%;align-items:center;justify-content:center;font-size:12px;opacity:.6;padding:12px;text-align:center;">Nessuna specie nell\'erba alta con i filtri attuali.</div>';
-      return;
-    }
-
-    const pad = 10;
-    const birdW = 78;
-    const birdH = 88;
-    const maxW = Math.max(220, arenaEl.clientWidth || 320);
-    const maxH = arenaEl.clientHeight || 210;
-
-    top5.forEach((entry, idx) => {
-      const { sp, prob } = entry;
-      const el = document.createElement('div');
-      el.className = 'wb-roam-bird';
-
-      const imgHtml = typeof buildStickerImgHTML === 'function'
-        ? buildStickerImgHTML(sp, '', '')
-        : `<span>${sp.it.slice(0, 2)}</span>`;
-
-      el.innerHTML = `
-        <span class="wb-radar-prob">${prob}%</span>
-        <div class="wb-roam-sprite">${imgHtml}</div>
-        <div class="wb-radar-name" title="${sp.it}">${sp.it}</div>
-      `;
-      el.onclick = () => {
-        if (typeof openStickerSheet === 'function' && sp.code) openStickerSheet(sp.code, 'dex');
-      };
-      arenaEl.appendChild(el);
-
-      // Posizione iniziale ben distribuita nell'arena
-      const startX = pad + ((idx + 0.5) / top5.length) * (maxW - birdW - pad * 2);
-      const startY = pad + ((idx % 2) * 0.45 + 0.15) * (maxH - birdH - pad * 2);
-
-      roamActors.push({
-        el,
-        spriteEl: el.querySelector('.wb-roam-sprite'),
-        x: startX,
-        y: startY,
-        tx: startX,
-        ty: startY,
-        dir: 1,
-        hopPhase: Math.random() * Math.PI * 2,
-        pauseUntil: performance.now() + 400 + idx * 350
-      });
-    });
-
-    function tick(now) {
-      roamAnimId = requestAnimationFrame(tick);
-      if (!radarSection.classList.contains('active')) return;
-
-      const curW = Math.max(220, arenaEl.clientWidth || 320);
-      const curH = arenaEl.clientHeight || 210;
-
-      roamActors.forEach(a => {
-        if (now < a.pauseUntil) {
-          // Piccola pausa tra un saltello e l'altro
-          a.el.style.transform = `translate3d(${a.x.toFixed(1)}px, ${a.y.toFixed(1)}px, 0)`;
-          return;
-        }
-
-        const dx = a.tx - a.x;
-        const dy = a.ty - a.y;
-        const dist = Math.hypot(dx, dy);
-
-        if (dist < 4) {
-          // Sceglie una nuova destinazione casuale nell'arena e si riposa un attimo
-          a.tx = pad + Math.random() * Math.max(10, curW - birdW - pad * 2);
-          a.ty = pad + Math.random() * Math.max(10, curH - birdH - pad * 2);
-          a.pauseUntil = now + 700 + Math.random() * 1400;
-          a.hopPhase = 0;
-          return;
-        }
-
-        const speed = 1.15;
-        a.x += (dx / dist) * speed;
-        a.y += (dy / dist) * speed;
-        a.dir = dx >= 0 ? 1 : -1;
-        a.hopPhase += 0.24;
-
-        // Arco di saltello verticale durante lo spostamento
-        const hopOffset = -Math.abs(Math.sin(a.hopPhase)) * 13;
-        a.el.style.transform = `translate3d(${a.x.toFixed(1)}px, ${(a.y + hopOffset).toFixed(1)}px, 0)`;
-        if (a.spriteEl) a.spriteEl.style.transform = `scaleX(${a.dir})`;
-      });
-    }
-
-    roamAnimId = requestAnimationFrame(tick);
-  }
-
-  function makeRadarCard(entry, animClass, idx) {
+  function makeRadarCard(entry, levelClass, isSmall, idx) {
     const { sp, prob } = entry;
     const el = document.createElement('div');
-    el.className = `wb-radar-item is-small ${animClass}`;
-    el.style.setProperty('--hop-delay', ((idx % 7) * 0.3).toFixed(2) + 's');
+    el.className = `wb-radar-item ${isSmall ? 'is-small' : ''} ${levelClass}`;
+    el.style.setProperty('--hop-delay', ((idx % 6) * 0.32).toFixed(2) + 's');
 
     const imgHtml = typeof buildStickerImgHTML === 'function'
       ? buildStickerImgHTML(sp, '', '')
@@ -6396,20 +6285,20 @@
       ? lastScoredList.filter(item => !seen.has(normSci(item.sp.sci)))
       : lastScoredList;
 
-    // Top 5 -> Erba alta | successive probabili -> Probabile | resto -> Improbabile
     const top5 = list.slice(0, 5);
     const rest = list.slice(5);
-    const prob = rest.filter(x => x.prob >= 20).slice(0, 36);
-    const improb = rest.filter(x => x.prob < 20).slice(0, 48);
+    const prob = rest.filter(x => x.prob >= 30).slice(0, 36);
+    const improb = rest.filter(x => x.prob < 30).slice(0, 48);
 
-    startArenaRoam(top5);
-
+    topGrid.innerHTML = '';
     probGrid.innerHTML = '';
     improbGrid.innerHTML = '';
 
-    prob.forEach((entry, i) => probGrid.appendChild(makeRadarCard(entry, 'is-prob', i)));
-    improb.forEach((entry, i) => improbGrid.appendChild(makeRadarCard(entry, 'is-improb', i)));
+    top5.forEach((entry, i) => topGrid.appendChild(makeRadarCard(entry, 'is-top', false, i)));
+    prob.forEach((entry, i) => probGrid.appendChild(makeRadarCard(entry, 'is-prob', true, i)));
+    improb.forEach((entry, i) => improbGrid.appendChild(makeRadarCard(entry, 'is-improb', true, i)));
 
+    if (!top5.length) topGrid.innerHTML = '<div style="grid-column:1/-1;font-size:12px;opacity:.6;text-align:center;padding:10px;">Nessuna specie nell\'erba alta con i filtri attuali.</div>';
     if (!prob.length) probGrid.innerHTML = '<div style="grid-column:1/-1;font-size:12px;opacity:.6;">Nessuna specie in questa fascia.</div>';
     if (!improb.length) improbGrid.innerHTML = '<div style="grid-column:1/-1;font-size:12px;opacity:.6;">Nessuna specie in questa fascia.</div>';
 
@@ -6421,7 +6310,7 @@
   async function scanRadar() {
     const pool = getPool();
     if (!pool.length) return;
-    statusEl.textContent = 'Scansione GPS (standard Merlin: 10 km · 21g)...';
+    statusEl.textContent = 'Scansione GPS + dati eBird (10 km · 21g)...';
 
     const getCoords = () => new Promise(resolve => {
       if (!('geolocation' in navigator)) return resolve({ lat: 45.673, lon: 9.082 });
@@ -6434,48 +6323,42 @@
 
     const { lat, lon } = await getCoords();
     const ebirdKey = (localStorage.getItem('wb_ebird_api_key') || '').trim();
-    const checklistsBySci = new Map();
-    const totalChecklists = new Set();
-    let usedLiveEbird = false;
+    const ebirdBoostBySci = new Map();
+    let ebirdHits = 0;
 
     if (ebirdKey && navigator.onLine) {
       try {
-        // Standard Merlin-like: raggio 10 km, finestra 21 giorni (3 settimane)
         const url = `https://api.ebird.org/v2/data/obs/geo/recent?lat=${lat}&lng=${lon}&dist=10&back=21&maxResults=300`;
         const res = await fetch(url, { headers: { 'X-eBirdApiToken': ebirdKey } });
         if (res.ok) {
           const obs = await res.json();
+          const now = Date.now();
           obs.forEach(o => {
             const k = normSci(o.sciName);
-            const cid = o.subId || o.locId || `${o.lat},${o.lng}`;
-            totalChecklists.add(cid);
-            if (!checklistsBySci.has(k)) checklistsBySci.set(k, new Set());
-            checklistsBySci.get(k).add(cid);
+            const daysAgo = o.obsDt ? Math.max(0, (now - new Date(o.obsDt.replace(' ', 'T')).getTime()) / 86400000) : 7;
+            // Bonus forte per avvistamento recente (fino a +46) + bonus individui (fino a +10)
+            const recencyBonus = Math.max(18, Math.round(46 - daysAgo * 1.4));
+            const countBonus = Math.min(10, Math.round(Math.log2((Number(o.howMany) || 1) + 1) * 3));
+            const boost = recencyBonus + countBonus;
+            ebirdBoostBySci.set(k, Math.max(ebirdBoostBySci.get(k) || 0, boost));
           });
-          usedLiveEbird = totalChecklists.size > 0;
+          ebirdHits = ebirdBoostBySci.size;
         }
       } catch (_) {}
     }
 
-    const denom = Math.max(1, totalChecklists.size);
     const scored = pool.map(sp => {
       const k = normSci(sp.sci);
-      let prob = 0;
-      if (usedLiveEbird) {
-        const count = checklistsBySci.has(k) ? checklistsBySci.get(k).size : 0;
-        if (count > 0) {
-          // Frequenza reale su checklist locali (calibrata 15% - 98%)
-          prob = Math.max(18, Math.min(98, Math.round((count / denom) * 100 * 1.45)));
-        } else {
-          const isRegional = !sp.tier || /comune|stanziale|regolare/i.test(String(sp.status || sp.fenologia || ''));
-          prob = isRegional ? 10 : 3;
-        }
-      } else {
-        const txt = String(sp.status || sp.fenologia || '').toLowerCase();
-        if (/stanziale|comune/.test(txt)) prob = 72;
-        else if (/migratore|svernante|nidificante/.test(txt)) prob = 38;
-        else prob = 8;
-      }
+      const txt = String(sp.status || sp.fenologia || '').toLowerCase();
+
+      // Base plausibile dal catalogo (evita che i comuni scendano a 10% se non loggati oggi)
+      let base = 12;
+      if (/stanziale|comune|sedentari/.test(txt)) base = 42;
+      else if (/svernante|migratore|nidificante|regolare/.test(txt)) base = 24;
+      else if (/accidentale|irregolare|raro/.test(txt) || sp.tier) base = 6;
+
+      const liveBoost = ebirdBoostBySci.get(k) || 0;
+      const prob = Math.max(3, Math.min(98, base + liveBoost));
       return { sp, prob };
     });
 
@@ -6483,8 +6366,8 @@
     lastScoredList = scored;
     hasScannedOnce = true;
 
-    statusEl.textContent = usedLiveEbird
-      ? `Standard Merlin · 10 km · 21g (${totalChecklists.size} checklist eBird)`
+    statusEl.textContent = ebirdHits > 0
+      ? `Dati ibridi · 10 km · 21g (${ebirdHits} specie rilevate su eBird)`
       : `Stima catalogo locale (inserisci chiave eBird in Mappa ⚙️ per dati live)`;
 
     renderRadarLists();
