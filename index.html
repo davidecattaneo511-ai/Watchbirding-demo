@@ -649,6 +649,8 @@
 
 <!-- ONNX Runtime Web per inferenza locale stile Merlin -->
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.min.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -6018,13 +6020,624 @@
   </div>
 </section>
 
+<!-- === SEZIONE MAPPA (BOX · RICERCA · AVVISTAMENTI) === -->
+<style>
+  #wbViewMappa { max-width: 720px; }
+  .wb-map-shell { display: flex; flex-direction: column; gap: 12px; }
+
+  /* Sotto-menu Box | Ricerca | Avvistamenti */
+  .wb-map-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .wb-map-tabs {
+    display: flex;
+    gap: 4px;
+    background: rgba(24, 24, 23, 0.06);
+    padding: 3px;
+    border-radius: 999px;
+    flex: 1;
+  }
+  [data-theme="dark"] .wb-map-tabs { background: rgba(255, 255, 255, 0.08); }
+  .wb-map-tab {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: inherit;
+    opacity: 0.7;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 7px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .wb-map-tab.active {
+    background: #181817;
+    color: #f5f5f2;
+    opacity: 1;
+  }
+  [data-theme="dark"] .wb-map-tab.active { background: #f5f5f2; color: #181817; }
+
+  .wb-map-icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 1px solid rgba(24, 24, 23, 0.16);
+    background: transparent;
+    color: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  [data-theme="dark"] .wb-map-icon-btn { border-color: rgba(255, 255, 255, 0.18); }
+
+  /* Pannello Chiave eBird */
+  #wbMapCfgBox {
+    display: none;
+    padding: 12px;
+    border-radius: 14px;
+    background: rgba(24, 24, 23, 0.04);
+    border: 1px solid rgba(24, 24, 23, 0.1);
+    font-size: 12px;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #wbMapCfgBox.open { display: flex; }
+  [data-theme="dark"] #wbMapCfgBox { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.12); }
+
+  /* Barra controlli dinamica */
+  .wb-map-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .wb-map-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .wb-map-input {
+    flex: 1;
+    min-width: 160px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(24, 24, 23, 0.18);
+    background: transparent;
+    color: inherit;
+    font-size: 13px;
+  }
+  [data-theme="dark"] .wb-map-input { border-color: rgba(255, 255, 255, 0.2); }
+  .wb-map-pill {
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(24, 24, 23, 0.18);
+    background: transparent;
+    color: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .wb-map-pill.active {
+    background: #181817;
+    color: #f5f5f2;
+    border-color: #181817;
+  }
+  [data-theme="dark"] .wb-map-pill { border-color: rgba(255, 255, 255, 0.2); }
+  [data-theme="dark"] .wb-map-pill.active { background: #f5f5f2; color: #181817; }
+
+  /* Suggerimenti specie */
+  #wbMapSuggest {
+    display: none;
+    max-height: 170px;
+    overflow-y: auto;
+    border: 1px solid rgba(24, 24, 23, 0.14);
+    border-radius: 12px;
+    background: var(--bg, #fff);
+  }
+  [data-theme="dark"] #wbMapSuggest { background: #1e1e1d; border-color: rgba(255, 255, 255, 0.14); }
+  .wb-map-sug-item {
+    padding: 8px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    border-bottom: 1px solid rgba(24, 24, 23, 0.06);
+    display: flex;
+    justify-content: space-between;
+  }
+  .wb-map-sug-item:hover { background: rgba(24, 24, 23, 0.05); }
+
+  /* Contenitore Mappa Leaflet */
+  .wb-map-stage {
+    position: relative;
+    width: 100%;
+    height: 58dvh;
+    min-height: 360px;
+    border-radius: 18px;
+    overflow: hidden;
+    border: 1px solid rgba(24, 24, 23, 0.14);
+    z-index: 1;
+  }
+  #wbLeafletMap { width: 100%; height: 100%; z-index: 1; }
+  .wb-map-gps-btn {
+    position: absolute;
+    right: 12px;
+    bottom: 14px;
+    z-index: 400;
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    border: 1px solid rgba(24, 24, 23, 0.18);
+    background: #ffffff;
+    color: #181817;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  #wbMapStatus {
+    font-size: 11px;
+    opacity: 0.72;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  /* Pin Sticker stile WatchBirding */
+  .wb-sticker-pin {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2px solid #181817;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 3px;
+  }
+  .wb-sticker-pin img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .wb-dot-pin {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #181817;
+    border: 2px solid #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  }
+  .wb-user-pin {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #2563eb;
+    border: 3px solid #ffffff;
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.28);
+  }
+</style>
+
 <section id="wbViewMappa" class="wb-extra-view">
-  <div class="wb-card-panel">
-    <h2 style="font-size:18px;font-weight:700;margin-bottom:6px;">Mappa Avvistamenti</h2>
-    <p style="font-size:13px;opacity:.7;">Modulo pronto per il collegamento: qui integreremo la mappa interattiva con le osservazioni recenti da eBird.</p>
+  <div class="wb-card-panel wb-map-shell">
+    <!-- Barra modalità -->
+    <div class="wb-map-bar">
+      <div class="wb-map-tabs">
+        <button type="button" class="wb-map-tab active" data-mode="box">Box</button>
+        <button type="button" class="wb-map-tab" data-mode="ricerca">Ricerca</button>
+        <button type="button" class="wb-map-tab" data-mode="avvistamenti">Avvistamenti</button>
+      </div>
+      <button type="button" id="wbMapCfgBtn" class="wb-map-icon-btn" title="Impostazioni eBird API">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+      </button>
+    </div>
+
+    <!-- Configurazione eBird API Key -->
+    <div id="wbMapCfgBox">
+      <div style="font-weight:700;">Chiave API eBird v2 (gratuita su ebird.org/api/keygen)</div>
+      <div class="wb-map-row">
+        <input id="wbEbirdKeyInput" type="password" class="wb-map-input" placeholder="Incolla eBird API Key..." />
+        <button id="wbEbirdKeySave" type="button" class="wb-map-pill active">Salva</button>
+      </div>
+      <div style="font-size:11px;opacity:.7;">Necessaria per gli avvistamenti live (7g e 30g). Box e storico GBIF funzionano anche senza.</div>
+    </div>
+
+    <!-- Controlli: BOX -->
+    <div id="wbMapCtrlBox" class="wb-map-controls">
+      <div class="wb-map-row" style="justify-content:space-between;">
+        <span id="wbBoxCount" style="font-size:12px;font-weight:700;">0 Lifer geolocalizzati</span>
+        <label class="wb-map-pill active" style="cursor:pointer;">
+          + Carica MyEBirdData.csv
+          <input id="wbBoxCsvInput" type="file" accept=".csv" style="display:none;" />
+        </label>
+      </div>
+    </div>
+
+    <!-- Controlli: RICERCA -->
+    <div id="wbMapCtrlRicerca" class="wb-map-controls" style="display:none;">
+      <div class="wb-map-row">
+        <input id="wbMapSearchInput" type="text" class="wb-map-input" placeholder="Cerca specie (es. Tarabuso, Picchio verde)..." autocomplete="off" />
+      </div>
+      <div id="wbMapSuggest"></div>
+      <div class="wb-map-row">
+        <button type="button" class="wb-map-pill active" data-range="week">Ultima settimana</button>
+        <button type="button" class="wb-map-pill" data-range="month">Ultimo mese</button>
+        <button type="button" class="wb-map-pill" data-range="year">Ultimo anno</button>
+        <button type="button" class="wb-map-pill" data-range="all">Sempre</button>
+      </div>
+    </div>
+
+    <!-- Controlli: AVVISTAMENTI -->
+    <div id="wbMapCtrlAvv" class="wb-map-controls" style="display:none;">
+      <div class="wb-map-row" style="justify-content:space-between;">
+        <div class="wb-map-row">
+          <button type="button" class="wb-map-pill" data-dist="15">15 km</button>
+          <button type="button" class="wb-map-pill active" data-dist="30">30 km</button>
+          <button type="button" class="wb-map-pill" data-dist="50">50 km</button>
+        </div>
+        <button type="button" id="wbAvvRefreshBtn" class="wb-map-pill active">↻ Aggiorna 7g</button>
+      </div>
+    </div>
+
+    <!-- Mappa -->
+    <div class="wb-map-stage">
+      <div id="wbLeafletMap"></div>
+      <button type="button" id="wbMapGpsBtn" class="wb-map-gps-btn" title="Centra sulla mia posizione">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path></svg>
+      </button>
+    </div>
+
+    <div id="wbMapStatus">Pronto.</div>
   </div>
 </section>
 
+<script>
+(function initWatchBirdingMap() {
+  const EBIRD_KEY_STORAGE = 'wb_ebird_api_key';
+  const BOX_LIFERS_STORAGE = 'wb_box_lifers_geo_v1';
+
+  const mapSection = document.getElementById('wbViewMappa');
+  const statusEl = document.getElementById('wbMapStatus');
+  const cfgBtn = document.getElementById('wbMapCfgBtn');
+  const cfgBox = document.getElementById('wbMapCfgBox');
+  const keyInput = document.getElementById('wbEbirdKeyInput');
+  const keySave = document.getElementById('wbEbirdKeySave');
+  const gpsBtn = document.getElementById('wbMapGpsBtn');
+
+  const ctrlBox = document.getElementById('wbMapCtrlBox');
+  const ctrlRicerca = document.getElementById('wbMapCtrlRicerca');
+  const ctrlAvv = document.getElementById('wbMapCtrlAvv');
+  const boxCountEl = document.getElementById('wbBoxCount');
+  const boxCsvInput = document.getElementById('wbBoxCsvInput');
+  const searchInput = document.getElementById('wbMapSearchInput');
+  const suggestBox = document.getElementById('wbMapSuggest');
+  const avvRefreshBtn = document.getElementById('wbAvvRefreshBtn');
+
+  if (!mapSection || typeof L === 'undefined') return;
+
+  let map = null;
+  let markersLayer = null;
+  let userMarker = null;
+  let userPos = { lat: 45.673, lon: 9.082 }; // Default: Lazzate / Lombardia
+  let activeMode = 'box';
+  let activeRange = 'week';
+  let activeDist = 30;
+  let selectedSpecies = null;
+
+  if (keyInput) keyInput.value = localStorage.getItem(EBIRD_KEY_STORAGE) || '';
+  if (cfgBtn && cfgBox) cfgBtn.onclick = () => cfgBox.classList.toggle('open');
+  if (keySave && keyInput) {
+    keySave.onclick = () => {
+      const k = keyInput.value.trim();
+      if (k) localStorage.setItem(EBIRD_KEY_STORAGE, k);
+      else localStorage.removeItem(EBIRD_KEY_STORAGE);
+      cfgBox.classList.remove('open');
+      statusEl.textContent = k ? 'Chiave eBird salvata.' : 'Chiave eBird rimossa.';
+    };
+  }
+
+  function getPool() {
+    if (typeof ALL_EMBEDDED_DEX !== 'undefined' && ALL_EMBEDDED_DEX.length) return ALL_EMBEDDED_DEX;
+    if (typeof SPECIES_DB !== 'undefined' && SPECIES_DB.length) return SPECIES_DB;
+    return [];
+  }
+
+  function findSpeciesBySci(sci) {
+    const clean = (sci || '').toLowerCase().trim().split(/\s+/).slice(0, 2).join(' ');
+    if (typeof DEX_BY_SCI !== 'undefined' && DEX_BY_SCI.has(clean)) return DEX_BY_SCI.get(clean);
+    return getPool().find(s => (s.sci || '').toLowerCase().trim() === clean) || null;
+  }
+
+  function createStickerIcon(sp) {
+    if (sp && typeof buildStickerImgHTML === 'function') {
+      const html = `<div class="wb-sticker-pin">${buildStickerImgHTML(sp, '', '')}</div>`;
+      return L.divIcon({ html, className: '', iconSize: [42, 42], iconAnchor: [21, 21], popupAnchor: [0, -22] });
+    }
+    return L.divIcon({ html: '<div class="wb-dot-pin"></div>', className: '', iconSize: [14, 14], iconAnchor: [7, 7] });
+  }
+
+  function buildPopupHtml(sp, title, loc, date, count) {
+    const openBtn = sp && sp.code
+      ? `<button type="button" onclick="window.openStickerSheet && openStickerSheet('${sp.code}','dex')" style="margin-top:6px;padding:5px 10px;border-radius:999px;border:none;background:#181817;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">Apri nel BirdDex</button>`
+      : '';
+    return `
+      <div style="font-family:system-ui,sans-serif;min-width:150px;">
+        <div style="font-weight:700;font-size:13px;">${sp ? sp.it : title}</div>
+        <div style="font-size:11px;font-style:italic;opacity:.7;">${sp ? sp.sci : ''}</div>
+        <div style="font-size:11px;margin-top:4px;">📍 ${loc || 'Località sconosciuta'}</div>
+        <div style="font-size:11px;opacity:.8;">📅 ${date || ''}${count ? ` · ${count} ind.` : ''}</div>
+        ${openBtn}
+      </div>
+    `;
+  }
+
+  function ensureMap() {
+    if (map) {
+      setTimeout(() => map.invalidateSize(), 120);
+      return;
+    }
+    map = L.map('wbLeafletMap', { zoomControl: false }).setView([userPos.lat, userPos.lon], 10);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
+      maxZoom: 19
+    }).addTo(map);
+    markersLayer = L.layerGroup().addTo(map);
+    locateUser(false);
+    renderBoxMode();
+  }
+
+  function locateUser(center = true) {
+    if (!('geolocation' in navigator)) return;
+    navigator.geolocation.getCurrentPosition((pos) => {
+      userPos = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+      if (map) {
+        if (userMarker) map.removeLayer(userMarker);
+        userMarker = L.marker([userPos.lat, userPos.lon], {
+          icon: L.divIcon({ html: '<div class="wb-user-pin"></div>', className: '', iconSize: [16, 16], iconAnchor: [8, 8] })
+        }).addTo(map).bindPopup('La tua posizione');
+        if (center) map.setView([userPos.lat, userPos.lon], 12);
+      }
+    }, () => {}, { enableHighAccuracy: true, timeout: 8000 });
+  }
+  if (gpsBtn) gpsBtn.onclick = () => locateUser(true);
+
+  /* === 1. MODALITA' BOX (I TUOI LIFER CON STICKER) === */
+  function parseCsvLine(line) {
+    const res = [];
+    let cur = '', inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') inQ = !inQ;
+      else if (ch === ',' && !inQ) { res.push(cur.trim()); cur = ''; }
+      else cur += ch;
+    }
+    res.push(cur.trim());
+    return res;
+  }
+
+  function renderBoxMode() {
+    if (!markersLayer) return;
+    markersLayer.clearLayers();
+    let lifers = [];
+    try { lifers = JSON.parse(localStorage.getItem(BOX_LIFERS_STORAGE) || '[]'); } catch (_) {}
+
+    if (boxCountEl) boxCountEl.textContent = `${lifers.length} Lifer geolocalizzati`;
+    if (!lifers.length) {
+      statusEl.textContent = 'Carica il tuo MyEBirdData.csv per posizionare i tuoi Lifer sulla mappa.';
+      return;
+    }
+
+    const bounds = [];
+    lifers.forEach(item => {
+      const sp = findSpeciesBySci(item.sci);
+      const m = L.marker([item.lat, item.lon], { icon: createStickerIcon(sp) })
+        .bindPopup(buildPopupHtml(sp, item.sci, item.loc, item.date, item.count));
+      markersLayer.addLayer(m);
+      bounds.push([item.lat, item.lon]);
+    });
+    if (bounds.length) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 12 });
+    statusEl.textContent = `Box: ${lifers.length} Lifer caricati sulla mappa.`;
+  }
+
+  if (boxCsvInput) {
+    boxCsvInput.onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const lines = String(reader.result || '').split(/\r?\n/).filter(Boolean);
+        if (lines.length < 2) return;
+        const headers = parseCsvLine(lines[0]).map(h => h.toLowerCase());
+        const iSci = headers.findIndex(h => h.includes('scientific'));
+        const iLat = headers.findIndex(h => h === 'latitude');
+        const iLon = headers.findIndex(h => h === 'longitude');
+        const iLoc = headers.findIndex(h => h === 'location');
+        const iDate = headers.findIndex(h => h === 'date');
+        const iCount = headers.findIndex(h => h === 'count');
+
+        const firstBySci = new Map();
+        for (let r = 1; r < lines.length; r++) {
+          const cols = parseCsvLine(lines[r]);
+          const sci = (cols[iSci] || '').split(/\s+/).slice(0, 2).join(' ');
+          const lat = parseFloat(cols[iLat]);
+          const lon = parseFloat(cols[iLon]);
+          if (!sci || isNaN(lat) || isNaN(lon)) continue;
+          const date = cols[iDate] || '';
+          const prev = firstBySci.get(sci);
+          if (!prev || (date && prev.date && date < prev.date)) {
+            firstBySci.set(sci, { sci, lat, lon, loc: cols[iLoc] || '', date, count: cols[iCount] || '' });
+          }
+        }
+        const list = Array.from(firstBySci.values());
+        localStorage.setItem(BOX_LIFERS_STORAGE, JSON.stringify(list));
+        renderBoxMode();
+      };
+      reader.readAsText(file);
+      boxCsvInput.value = '';
+    };
+  }
+
+  /* === 2. MODALITA' RICERCA SPECIE (eBird 7g/30g + GBIF Anno/Sempre) === */
+  async function runSpeciesSearch() {
+    if (!selectedSpecies || !markersLayer) return;
+    markersLayer.clearLayers();
+    statusEl.textContent = `Cerco ${selectedSpecies.it} (${activeRange})...`;
+
+    const ebirdKey = (localStorage.getItem(EBIRD_KEY_STORAGE) || '').trim();
+    const bounds = [];
+
+    try {
+      if (activeRange === 'week' || activeRange === 'month') {
+        if (!ebirdKey) {
+          statusEl.textContent = 'Inserisci la chiave API eBird (icona ⚙️ in alto) per 7g / 30g.';
+          cfgBox.classList.add('open');
+          return;
+        }
+        const spCode = (typeof EBIRD_CODE_BY_SCI !== 'undefined' && EBIRD_CODE_BY_SCI.get(selectedSpecies.sci.toLowerCase())) || selectedSpecies.ebirdCode || selectedSpecies.code;
+        const back = activeRange === 'week' ? 7 : 30;
+        const url = `https://api.ebird.org/v2/data/obs/geo/recent/${encodeURIComponent(spCode)}?lat=${userPos.lat}&lng=${userPos.lon}&dist=50&back=${back}`;
+        const res = await fetch(url, { headers: { 'X-eBirdApiToken': ebirdKey } });
+        if (!res.ok) throw new Error(`eBird HTTP ${res.status}`);
+        const obs = await res.json();
+
+        obs.forEach(o => {
+          const m = L.marker([o.lat, o.lng], { icon: createStickerIcon(selectedSpecies) })
+            .bindPopup(buildPopupHtml(selectedSpecies, o.comName, o.locName, o.obsDt, o.howMany));
+          markersLayer.addLayer(m);
+          bounds.push([o.lat, o.lng]);
+        });
+        statusEl.textContent = `${selectedSpecies.it}: ${obs.length} avvistamenti eBird (raggio 50 km, ${back}g).`;
+      } else {
+        // Ultimo anno / Sempre via GBIF (contiene lo storico eBird)
+        const yearNow = new Date().getFullYear();
+        const yearParam = activeRange === 'year' ? `&year=${yearNow - 1},${yearNow}` : '';
+        const url = `https://api.gbif.org/v1/occurrence/search?scientificName=${encodeURIComponent(selectedSpecies.sci)}&country=IT&hasCoordinate=true&limit=120${yearParam}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`GBIF HTTP ${res.status}`);
+        const data = await res.json();
+        const obs = data.results || [];
+
+        obs.forEach(o => {
+          if (typeof o.decimalLatitude !== 'number' || typeof o.decimalLongitude !== 'number') return;
+          const m = L.marker([o.decimalLatitude, o.decimalLongitude], { icon: createStickerIcon(selectedSpecies) })
+            .bindPopup(buildPopupHtml(selectedSpecies, selectedSpecies.it, o.locality || o.stateProvince || 'Italia', (o.eventDate || '').slice(0, 10), o.individualCount));
+          markersLayer.addLayer(m);
+          bounds.push([o.decimalLatitude, o.decimalLongitude]);
+        });
+        statusEl.textContent = `${selectedSpecies.it}: ${bounds.length} segnalazioni storiche (GBIF/eBird).`;
+      }
+
+      if (bounds.length) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 12 });
+    } catch (err) {
+      statusEl.textContent = `Errore ricerca: ${err.message}`;
+    }
+  }
+
+  if (searchInput && suggestBox) {
+    searchInput.oninput = () => {
+      const q = searchInput.value.trim().toLowerCase();
+      if (q.length < 2) { suggestBox.style.display = 'none'; return; }
+      const matches = getPool().filter(s =>
+        (s.it || '').toLowerCase().includes(q) || (s.sci || '').toLowerCase().includes(q)
+      ).slice(0, 8);
+      if (!matches.length) { suggestBox.style.display = 'none'; return; }
+      suggestBox.innerHTML = '';
+      matches.forEach(sp => {
+        const div = document.createElement('div');
+        div.className = 'wb-map-sug-item';
+        div.innerHTML = `<b>${sp.it}</b><span style="opacity:.65;font-style:italic;">${sp.sci}</span>`;
+        div.onclick = () => {
+          selectedSpecies = sp;
+          searchInput.value = sp.it;
+          suggestBox.style.display = 'none';
+          runSpeciesSearch();
+        };
+        suggestBox.appendChild(div);
+      });
+      suggestBox.style.display = 'block';
+    };
+  }
+
+  ctrlRicerca.querySelectorAll('[data-range]').forEach(btn => {
+    btn.onclick = () => {
+      ctrlRicerca.querySelectorAll('[data-range]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeRange = btn.dataset.range;
+      if (selectedSpecies) runSpeciesSearch();
+    };
+  });
+
+  /* === 3. MODALITA' AVVISTAMENTI (ULTIMA SETTIMANA INTORNO A TE) === */
+  async function runRecentSightings() {
+    if (!markersLayer) return;
+    markersLayer.clearLayers();
+    const ebirdKey = (localStorage.getItem(EBIRD_KEY_STORAGE) || '').trim();
+    if (!ebirdKey) {
+      statusEl.textContent = 'Inserisci la chiave API eBird (icona ⚙️ in alto) per gli avvistamenti live.';
+      cfgBox.classList.add('open');
+      return;
+    }
+
+    statusEl.textContent = `Carico avvistamenti ultimi 7 giorni (${activeDist} km)...`;
+    try {
+      const url = `https://api.ebird.org/v2/data/obs/geo/recent?lat=${userPos.lat}&lng=${userPos.lon}&dist=${activeDist}&back=7&maxResults=120`;
+      const res = await fetch(url, { headers: { 'X-eBirdApiToken': ebirdKey } });
+      if (!res.ok) throw new Error(`eBird HTTP ${res.status}`);
+      const obs = await res.json();
+
+      const bounds = [];
+      obs.forEach(o => {
+        const sp = findSpeciesBySci(o.sciName);
+        const m = L.marker([o.lat, o.lng], { icon: createStickerIcon(sp) })
+          .bindPopup(buildPopupHtml(sp, o.comName, o.locName, o.obsDt, o.howMany));
+        markersLayer.addLayer(m);
+        bounds.push([o.lat, o.lng]);
+      });
+      if (bounds.length) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 12 });
+      statusEl.textContent = `${obs.length} avvistamenti negli ultimi 7 giorni entro ${activeDist} km.`;
+    } catch (err) {
+      statusEl.textContent = `Errore eBird: ${err.message}`;
+    }
+  }
+
+  ctrlAvv.querySelectorAll('[data-dist]').forEach(btn => {
+    btn.onclick = () => {
+      ctrlAvv.querySelectorAll('[data-dist]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeDist = Number(btn.dataset.dist);
+      runRecentSightings();
+    };
+  });
+  if (avvRefreshBtn) avvRefreshBtn.onclick = runRecentSightings;
+
+  /* === CAMBIO SUB-TAB (BOX / RICERCA / AVVISTAMENTI) === */
+  mapSection.querySelectorAll('.wb-map-tab').forEach(btn => {
+    btn.onclick = () => {
+      mapSection.querySelectorAll('.wb-map-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeMode = btn.dataset.mode;
+      ctrlBox.style.display = activeMode === 'box' ? 'flex' : 'none';
+      ctrlRicerca.style.display = activeMode === 'ricerca' ? 'flex' : 'none';
+      ctrlAvv.style.display = activeMode === 'avvistamenti' ? 'flex' : 'none';
+      ensureMap();
+      if (activeMode === 'box') renderBoxMode();
+      else if (activeMode === 'ricerca' && selectedSpecies) runSpeciesSearch();
+      else if (activeMode === 'avvistamenti') runRecentSightings();
+    };
+  });
+
+  // Inizializza e ridimensiona automaticamente la mappa appena apri la scheda "Mappa"
+  const obs = new MutationObserver(() => {
+    if (mapSection.classList.contains('active')) ensureMap();
+  });
+  obs.observe(mapSection, { attributes: true, attributeFilter: ['class'] });
+})();
+</script>
 <script>
 (function initWatchBirdingUpgrade() {
   /* =========================================================
