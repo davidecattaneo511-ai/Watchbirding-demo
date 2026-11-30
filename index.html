@@ -6307,10 +6307,10 @@
     improbCount.textContent = improb.length;
   }
 
-  async function scanRadar() {
+async function scanRadar() {
     const pool = getPool();
     if (!pool.length) return;
-    statusEl.textContent = 'Scansione GPS + dati eBird (10 km · 21g)...';
+    statusEl.textContent = 'Calcolo frequenze storiche (stile Merlin · 20×20 km)...';
 
     const getCoords = () => new Promise(resolve => {
       if (!('geolocation' in navigator)) return resolve({ lat: 45.673, lon: 9.082 });
@@ -6322,53 +6322,82 @@
     });
 
     const { lat, lon } = await getCoords();
-    const ebirdKey = (localStorage.getItem('wb_ebird_api_key') || '').trim();
-    const ebirdBoostBySci = new Map();
-    let ebirdHits = 0;
+    const month = new Date().getMonth() + 1;
+    // Griglia ~20x20 km intorno alla tua posizione (standard Merlin)
+    const minLat = (lat - 0.10).toFixed(4);
+    const maxLat = (lat + 0.10).toFixed(4);
+    const minLon = (lon - 0.13).toFixed(4);
+    const maxLon = (lon + 0.13).toFixed(4);
 
+    const freqBySci = new Map();
+    const liveSeenSet = new Set();
+    let maxFreq = 0;
+
+    // 1. Frequenze storiche reali (archivio eBird + iNaturalist su GBIF) per questa zona e questo mese
+    try {
+      const gbifUrl =
+        `https://api.gbif.org/v1/occurrence/search?classKey=212` +
+        `&decimalLatitude=${minLat},${maxLat}&decimalLongitude=${minLon},${maxLon}` +
+        `&month=${month}&limit=0&facet=scientificName&facetLimit=250`;
+      const res = await fetch(gbifUrl);
+      if (res.ok) {
+        const data = await res.json();
+        const counts = data?.facets?.[0]?.counts || [];
+        counts.forEach(c => {
+          const k = normSci(c.name);
+          if (!k) return;
+          const tot = (freqBySci.get(k) || 0) + (Number(c.count) || 0);
+          freqBySci.set(k, tot);
+          if (tot > maxFreq) maxFreq = tot;
+        });
+      }
+    } catch (_) {}
+
+    // 2. Piccolo bonus live da eBird (max +5%, non stravolge più la classifica)
+    const ebirdKey = (localStorage.getItem('wb_ebird_api_key') || '').trim();
     if (ebirdKey && navigator.onLine) {
       try {
-        const url = `https://api.ebird.org/v2/data/obs/geo/recent?lat=${lat}&lng=${lon}&dist=10&back=21&maxResults=300`;
-        const res = await fetch(url, { headers: { 'X-eBirdApiToken': ebirdKey } });
+        const ebUrl = `https://api.ebird.org/v2/data/obs/geo/recent?lat=${lat}&lng=${lon}&dist=10&back=14&maxResults=150`;
+        const res = await fetch(ebUrl, { headers: { 'X-eBirdApiToken': ebirdKey } });
         if (res.ok) {
           const obs = await res.json();
-          const now = Date.now();
-          obs.forEach(o => {
-            const k = normSci(o.sciName);
-            const daysAgo = o.obsDt ? Math.max(0, (now - new Date(o.obsDt.replace(' ', 'T')).getTime()) / 86400000) : 7;
-            // Bonus forte per avvistamento recente (fino a +46) + bonus individui (fino a +10)
-            const recencyBonus = Math.max(18, Math.round(46 - daysAgo * 1.4));
-            const countBonus = Math.min(10, Math.round(Math.log2((Number(o.howMany) || 1) + 1) * 3));
-            const boost = recencyBonus + countBonus;
-            ebirdBoostBySci.set(k, Math.max(ebirdBoostBySci.get(k) || 0, boost));
-          });
-          ebirdHits = ebirdBoostBySci.size;
+          obs.forEach(o => liveSeenSet.add(normSci(o.sciName)));
         }
       } catch (_) {}
     }
 
+    const usedHistory = maxFreq > 0;
     const scored = pool.map(sp => {
       const k = normSci(sp.sci);
-      const txt = String(sp.status || sp.fenologia || '').toLowerCase();
+      let prob = 0;
 
-      // Base plausibile dal catalogo (evita che i comuni scendano a 10% se non loggati oggi)
-      let base = 12;
-      if (/stanziale|comune|sedentari/.test(txt)) base = 42;
-      else if (/svernante|migratore|nidificante|regolare/.test(txt)) base = 24;
-      else if (/accidentale|irregolare|raro/.test(txt) || sp.tier) base = 6;
+      if (usedHistory) {
+        const count = freqBySci.get(k) || 0;
+        if (count > 0) {
+          // Curva proporzionale alla frequenza storica reale nella cella 20x20 km
+          const ratio = count / maxFreq;
+          prob = Math.round(10 + Math.pow(ratio, 0.48) * 84);
+          if (liveSeenSet.has(k)) prob += 4;
+        } else {
+          // Mai segnalata in questa cella in questo mese -> Improbabile
+          prob = liveSeenSet.has(k) ? 16 : 3;
+        }
+      } else {
+        // Fallback offline
+        const txt = String(sp.status || sp.fenologia || '').toLowerCase();
+        prob = /stanziale|comune/.test(txt) ? 65 : (/migratore|svernante|nidificante/.test(txt) ? 30 : 6);
+      }
 
-      const liveBoost = ebirdBoostBySci.get(k) || 0;
-      const prob = Math.max(3, Math.min(98, base + liveBoost));
-      return { sp, prob };
+      return { sp, prob: Math.max(2, Math.min(98, prob)) };
     });
 
     scored.sort((a, b) => b.prob - a.prob);
     lastScoredList = scored;
     hasScannedOnce = true;
 
-    statusEl.textContent = ebirdHits > 0
-      ? `Dati ibridi · 10 km · 21g (${ebirdHits} specie rilevate su eBird)`
-      : `Stima catalogo locale (inserisci chiave eBird in Mappa ⚙️ per dati live)`;
+    statusEl.textContent = usedHistory
+      ? `Frequenze storiche (mese ${month} · 20×20 km · ${freqBySci.size} specie)`
+      : `Stima offline dal catalogo locale`;
 
     renderRadarLists();
   }
