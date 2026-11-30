@@ -5874,6 +5874,15 @@
     if (has(t => t.railway === 'station' || t.amenity === 'ferry_terminal' || t.aeroway === 'aerodrome')) return 'stazione';
     if (has(t => ['mall', 'supermarket'].includes(t.shop) || t.amenity === 'marketplace')) return 'negozio';
     if (has(t => ['farmland', 'meadow', 'vineyard', 'orchard'].includes(t.landuse) || ['heath', 'grassland'].includes(t.natural))) return 'campagna';
+    const placeName = nomRes?.address?.village || nomRes?.address?.town || nomRes?.address?.city || nomRes?.address?.municipality || '';
+
+        // Confine amministrativo esatto del comune di Lazzate (via OSM)
+        let zoneKey;
+        if (placeName.toLowerCase() === 'lazzate') {
+          zoneKey = 'casa';
+        } else {
+          zoneKey = pickZoneFromOsmElements(ovRes.elements || [], nomRes);
+        }
 
     const addr = nominatimData?.address || {};
     if (has(t => ['commercial', 'retail'].includes(t.landuse)) || addr.city) return 'citta';
@@ -5908,13 +5917,6 @@
 
         lastLat = lat;
         lastLon = lon;
-
-        // 1. Controllo prioritario "Paese Natale"
-        if (distanceMeters(lat, lon, HOME_LAT, HOME_LON) <= HOME_RADIUS_M) {
-          await switchZone('casa', 'Lazzate');
-          isScanning = false;
-          return;
-        }
 
         statusEl.textContent = 'Analisi mappa OSM...';
 
