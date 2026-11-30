@@ -5980,12 +5980,396 @@
 </style>
 
 <!-- Viste dedicate -->
+<!-- === SEZIONE RADAR (ERBA ALTA / PROBABILITA' IN ZONA) === -->
+<style>
+  #wbViewRadar { max-width: 720px; }
+  .wb-radar-shell { display: flex; flex-direction: column; gap: 16px; }
+
+  .wb-radar-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .wb-radar-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .wb-radar-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(24, 24, 23, 0.18);
+    background: transparent;
+    color: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .wb-radar-toggle.active {
+    background: #181817;
+    color: #f5f5f2;
+    border-color: #181817;
+  }
+  [data-theme="dark"] .wb-radar-toggle { border-color: rgba(255, 255, 255, 0.2); }
+  [data-theme="dark"] .wb-radar-toggle.active { background: #f5f5f2; color: #181817; }
+
+  .wb-radar-status {
+    font-size: 11px;
+    opacity: 0.7;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  .wb-radar-sec-title {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.6;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* Area Erba Alta (Top probabili che saltellano) */
+  .wb-radar-top-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 16px 10px;
+    padding: 14px 10px 10px;
+    border-radius: 16px;
+    background: rgba(24, 24, 23, 0.03);
+    border: 1px dashed rgba(24, 24, 23, 0.14);
+  }
+  [data-theme="dark"] .wb-radar-top-grid {
+    background: rgba(255, 255, 255, 0.03);
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+
+  /* Griglie sottostanti (Probabile / Improbabile) */
+  .wb-radar-sub-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+    gap: 12px 8px;
+  }
+
+  .wb-radar-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  /* Cerchio nero con percentuale in alto */
+  .wb-radar-prob {
+    position: absolute;
+    top: -6px;
+    right: 2px;
+    z-index: 2;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #181817;
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  }
+  [data-theme="dark"] .wb-radar-prob {
+    background: #f5f5f2;
+    color: #181817;
+    border-color: #181817;
+  }
+  .wb-radar-item.is-small .wb-radar-prob {
+    min-width: 22px;
+    height: 22px;
+    font-size: 9px;
+    top: -4px;
+    right: 0;
+  }
+
+  .wb-radar-sprite {
+    width: 68px;
+    height: 68px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .wb-radar-sprite img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.18));
+  }
+  .wb-radar-item.is-small .wb-radar-sprite {
+    width: 48px;
+    height: 48px;
+  }
+
+  /* Animazione saltello stile Pokémon nell'erba alta */
+  @keyframes wbGrassHop {
+    0%, 72%, 100% { transform: translateY(0) scale(1); }
+    80% { transform: translateY(-9px) scale(1.04); }
+    88% { transform: translateY(0) scale(0.96); }
+    94% { transform: translateY(-4px) scale(1.02); }
+  }
+  .wb-radar-item.is-hopping .wb-radar-sprite {
+    animation: wbGrassHop 2.2s ease-in-out infinite;
+    animation-delay: var(--hop-delay, 0s);
+  }
+
+  .wb-radar-name {
+    margin-top: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    text-align: center;
+    line-height: 1.15;
+    max-width: 78px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .wb-radar-item.is-small .wb-radar-name {
+    font-size: 9px;
+    opacity: 0.78;
+    max-width: 58px;
+  }
+</style>
+
 <section id="wbViewRadar" class="wb-extra-view">
-  <div class="wb-card-panel">
-    <h2 style="font-size:18px;font-weight:700;margin-bottom:6px;">Radar Habitat</h2>
-    <p style="font-size:13px;opacity:.7;">Modulo pronto per il collegamento: qui compariranno le specie probabili nella tua zona in base a GPS, mese e fascia oraria.</p>
+  <div class="wb-card-panel wb-radar-shell">
+    <div class="wb-radar-head">
+      <div>
+        <h2 style="font-size:18px;font-weight:800;margin:0;">Radar Zona</h2>
+        <div id="wbRadarStatus" class="wb-radar-status">Pronto alla scansione...</div>
+      </div>
+      <div class="wb-radar-controls">
+        <button id="wbRadarMissingBtn" type="button" class="wb-radar-toggle">★ Solo mancanti</button>
+        <button id="wbRadarRefreshBtn" type="button" class="wb-radar-toggle">↻ Scansiona</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="wb-radar-sec-title">
+        <span>In movimento nell'erba alta (Molto probabili)</span>
+        <span id="wbRadarTopCount">0</span>
+      </div>
+      <div id="wbRadarTopGrid" class="wb-radar-top-grid"></div>
+    </div>
+
+    <div>
+      <div class="wb-radar-sec-title">
+        <span>Probabile</span>
+        <span id="wbRadarProbCount">0</span>
+      </div>
+      <div id="wbRadarProbGrid" class="wb-radar-sub-grid"></div>
+    </div>
+
+    <div>
+      <div class="wb-radar-sec-title">
+        <span>Improbabile</span>
+        <span id="wbRadarImprobCount">0</span>
+      </div>
+      <div id="wbRadarImprobGrid" class="wb-radar-sub-grid"></div>
+    </div>
   </div>
 </section>
+
+<script>
+(function initWatchBirdingRadar() {
+  const radarSection = document.getElementById('wbViewRadar');
+  const statusEl = document.getElementById('wbRadarStatus');
+  const missingBtn = document.getElementById('wbRadarMissingBtn');
+  const refreshBtn = document.getElementById('wbRadarRefreshBtn');
+
+  const topGrid = document.getElementById('wbRadarTopGrid');
+  const probGrid = document.getElementById('wbRadarProbGrid');
+  const improbGrid = document.getElementById('wbRadarImprobGrid');
+  const topCount = document.getElementById('wbRadarTopCount');
+  const probCount = document.getElementById('wbRadarProbCount');
+  const improbCount = document.getElementById('wbRadarImprobCount');
+
+  if (!radarSection) return;
+
+  let onlyMissing = false;
+  let lastScoredList = [];
+  let hasScannedOnce = false;
+
+  function getPool() {
+    if (typeof ALL_EMBEDDED_DEX !== 'undefined' && ALL_EMBEDDED_DEX.length) return ALL_EMBEDDED_DEX;
+    if (typeof SPECIES_DB !== 'undefined' && SPECIES_DB.length) return SPECIES_DB;
+    return [];
+  }
+
+  function normSci(s) {
+    return (s || '').toLowerCase().trim().split(/\s+/).slice(0, 2).join(' ');
+  }
+
+  // Legge la Life List sia dallo state del BirdDex sia dal CSV caricato nella Mappa
+  function getSeenSet() {
+    const seen = new Set();
+    if (typeof state !== 'undefined' && state.lifeListSci) {
+      state.lifeListSci.forEach(s => seen.add(normSci(s)));
+    }
+    try {
+      const box = JSON.parse(localStorage.getItem('wb_box_lifers_geo_v1') || '[]');
+      box.forEach(item => { if (item && item.sci) seen.add(normSci(item.sci)); });
+    } catch (_) {}
+    return seen;
+  }
+
+  function makeRadarCard(entry, isTop, idx) {
+    const { sp, prob } = entry;
+    const el = document.createElement('div');
+    el.className = 'wb-radar-item ' + (isTop ? 'is-hopping' : 'is-small');
+    if (isTop) el.style.setProperty('--hop-delay', ((idx % 6) * 0.35).toFixed(2) + 's');
+
+    const imgHtml = typeof buildStickerImgHTML === 'function'
+      ? buildStickerImgHTML(sp, '', '')
+      : `<span>${sp.it.slice(0, 2)}</span>`;
+
+    el.innerHTML = `
+      <span class="wb-radar-prob">${prob}%</span>
+      <div class="wb-radar-sprite">${imgHtml}</div>
+      <div class="wb-radar-name" title="${sp.it}">${sp.it}</div>
+    `;
+    el.onclick = () => {
+      if (typeof openStickerSheet === 'function' && sp.code) {
+        openStickerSheet(sp.code, 'dex');
+      }
+    };
+    return el;
+  }
+
+  function renderRadarLists() {
+    const seen = getSeenSet();
+    const list = onlyMissing
+      ? lastScoredList.filter(item => !seen.has(normSci(item.sp.sci)))
+      : lastScoredList;
+
+    const top = list.filter(x => x.prob >= 65).slice(0, 12);
+    const prob = list.filter(x => x.prob >= 25 && x.prob < 65).slice(0, 36);
+    const improb = list.filter(x => x.prob < 25).slice(0, 48);
+
+    topGrid.innerHTML = '';
+    probGrid.innerHTML = '';
+    improbGrid.innerHTML = '';
+
+    top.forEach((entry, i) => topGrid.appendChild(makeRadarCard(entry, true, i)));
+    prob.forEach((entry, i) => probGrid.appendChild(makeRadarCard(entry, false, i)));
+    improb.forEach((entry, i) => improbGrid.appendChild(makeRadarCard(entry, false, i)));
+
+    if (!top.length) topGrid.innerHTML = '<div style="grid-column:1/-1;font-size:12px;opacity:.6;text-align:center;padding:10px;">Nessuna specie molto probabile con i filtri attuali.</div>';
+    if (!prob.length) probGrid.innerHTML = '<div style="grid-column:1/-1;font-size:12px;opacity:.6;">Nessuna specie in questa fascia.</div>';
+    if (!improb.length) improbGrid.innerHTML = '<div style="grid-column:1/-1;font-size:12px;opacity:.6;">Nessuna specie in questa fascia.</div>';
+
+    topCount.textContent = top.length;
+    probCount.textContent = prob.length;
+    improbCount.textContent = improb.length;
+  }
+
+  async function scanRadar() {
+    const pool = getPool();
+    if (!pool.length) return;
+    statusEl.textContent = 'Scansione GPS e avvistamenti in zona...';
+
+    const getCoords = () => new Promise(resolve => {
+      if (!('geolocation' in navigator)) return resolve({ lat: 45.673, lon: 9.082 });
+      navigator.geolocation.getCurrentPosition(
+        p => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
+        () => resolve({ lat: 45.673, lon: 9.082 }),
+        { enableHighAccuracy: false, timeout: 6000 }
+      );
+    });
+
+    const { lat, lon } = await getCoords();
+    const ebirdKey = (localStorage.getItem('wb_ebird_api_key') || '').trim();
+    const scoreBySci = new Map();
+    let usedLiveEbird = false;
+
+    if (ebirdKey && navigator.onLine) {
+      try {
+        const url = `https://api.ebird.org/v2/data/obs/geo/recent?lat=${lat}&lng=${lon}&dist=25&back=14&maxResults=250`;
+        const res = await fetch(url, { headers: { 'X-eBirdApiToken': ebirdKey } });
+        if (res.ok) {
+          const obs = await res.json();
+          const now = Date.now();
+          obs.forEach(o => {
+            const k = normSci(o.sciName);
+            const daysAgo = o.obsDt ? Math.max(0, (now - new Date(o.obsDt.replace(' ', 'T')).getTime()) / 86400000) : 7;
+            // Più recente e numeroso è l'avvistamento, più sale la probabilità
+            const pts = Math.max(12, 55 - daysAgo * 3) + Math.min(35, (Number(o.howMany) || 1) * 4);
+            scoreBySci.set(k, Math.min(98, Math.round((scoreBySci.get(k) || 0) + pts)));
+          });
+          usedLiveEbird = true;
+        }
+      } catch (_) {}
+    }
+
+    const scored = pool.map(sp => {
+      const k = normSci(sp.sci);
+      let prob = 0;
+      if (usedLiveEbird) {
+        if (scoreBySci.has(k)) {
+          prob = Math.max(30, Math.min(98, scoreBySci.get(k)));
+        } else {
+          // Specie del catalogo non segnalate negli ultimi 14g in zona -> fascia improbabile
+          const isRegional = !sp.tier || /comune|stanziale|regolare/i.test(String(sp.status || sp.fenologia || ''));
+          prob = isRegional ? 12 : 4;
+        }
+      } else {
+        // Fallback offline/senza chiave eBird
+        const txt = String(sp.status || sp.fenologia || '').toLowerCase();
+        if (/stanziale|comune/.test(txt)) prob = 72;
+        else if (/migratore|svernante|nidificante/.test(txt)) prob = 42;
+        else prob = 10;
+      }
+      return { sp, prob };
+    });
+
+    scored.sort((a, b) => b.prob - a.prob);
+    lastScoredList = scored;
+    hasScannedOnce = true;
+
+    statusEl.textContent = usedLiveEbird
+      ? `Dati live eBird (raggio 25 km, ultimi 14g)`
+      : `Stima catalogo locale (inserisci chiave eBird in Mappa ⚙️ per dati live)`;
+
+    renderRadarLists();
+  }
+
+  if (missingBtn) {
+    missingBtn.onclick = () => {
+      onlyMissing = !onlyMissing;
+      missingBtn.classList.toggle('active', onlyMissing);
+      renderRadarLists();
+    };
+  }
+  if (refreshBtn) refreshBtn.onclick = scanRadar;
+
+  const obs = new MutationObserver(() => {
+    if (radarSection.classList.contains('active') && !hasScannedOnce) {
+      scanRadar();
+    }
+  });
+  obs.observe(radarSection, { attributes: true, attributeFilter: ['class'] });
+})();
+</script>
 
 <section id="wbViewRadio" class="wb-extra-view">
   <div class="wb-card-panel wb-radio-shell">
@@ -6537,7 +6921,7 @@ function createStickerIcon(sp) {
   }, true);
 
   /* === 2. MODALITA' RICERCA SPECIE (eBird 7g/30g + GBIF Anno/Sempre) === */
-  async function runSpeciesSearch() {
+  async function Search() {
     if (!selectedSpecies || !markersLayer) return;
     markersLayer.clearLayers();
     statusEl.textContent = `Cerco ${selectedSpecies.it} (${activeRange})...`;
@@ -6552,7 +6936,12 @@ function createStickerIcon(sp) {
           cfgBox.classList.add('open');
           return;
         }
-        const spCode = (typeof EBIRD_CODE_BY_SCI !== 'undefined' && EBIRD_CODE_BY_SCI.get(selectedSpecies.sci.toLowerCase())) || selectedSpecies.ebirdCode || selectedSpecies.code;
+        const sciKey = (selectedSpecies.sci || '').toLowerCase().trim();
+        const spCode = (typeof EBIRD_CODE_BY_SCI !== 'undefined'
+        ? (typeof EBIRD_CODE_BY_SCI.get === 'function'
+        ? (EBIRD_CODE_BY_SCI.get(sciKey) || EBIRD_CODE_BY_SCI.get(selectedSpecies.sci))
+        : (EBIRD_CODE_BY_SCI[sciKey] || EBIRD_CODE_BY_SCI[selectedSpecies.sci]))
+        : null) || selectedSpecies.ebirdCode || selectedSpecies.code;
         const back = activeRange === 'week' ? 7 : 30;
         const url = `https://api.ebird.org/v2/data/obs/geo/recent/${encodeURIComponent(spCode)}?lat=${userPos.lat}&lng=${userPos.lon}&dist=50&back=${back}`;
         const res = await fetch(url, { headers: { 'X-eBirdApiToken': ebirdKey } });
@@ -7177,6 +7566,25 @@ function createStickerIcon(sp) {
       isScanning = false;
     }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 });
   }
+
+  let wakeLock = null;
+
+  async function setWakeLock(enable) {
+    if (!('wakeLock' in navigator)) return;
+    try {
+      if (enable && !wakeLock) {
+        wakeLock = await navigator.wakeLock.request('screen');
+      } else if (!enable && wakeLock) {
+        await wakeLock.release();
+        wakeLock = null;
+      }
+    } catch (_) {}
+  }
+
+  // Riattiva il Wake Lock se rientri nell'app dopo aver cambiato schermata
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && isRadioOn) setWakeLock(true);
+  });
 
   if (powerBtn) {
     powerBtn.onclick = () => {
