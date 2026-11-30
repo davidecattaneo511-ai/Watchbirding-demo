@@ -6186,24 +6186,34 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 
-  /* Pin Sticker stile WatchBirding */
+  /* Tile OSM in stile minimale WatchBirding (zero API key) */
+  #wbLeafletMap .leaflet-tile-pane {
+    filter: grayscale(85%) contrast(95%) brightness(103%);
+  }
+  [data-theme="dark"] #wbLeafletMap .leaflet-tile-pane {
+    filter: grayscale(100%) invert(92%) contrast(90%);
+  }
+
+  /* Sticker liberi senza cerchio né ritagli */
   .wb-sticker-pin {
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
-    background: #ffffff;
-    border: 2px solid #181817;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+    width: 52px;
+    height: 52px;
+    background: transparent;
+    border: none;
+    overflow: visible;
     display: flex;
     align-items: center;
     justify-content: center;
-    overflow: hidden;
-    padding: 3px;
   }
   .wb-sticker-pin img {
     width: 100%;
     height: 100%;
     object-fit: contain;
+    filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.35));
+    transition: transform 0.15s ease;
+  }
+  .wb-sticker-pin img:hover {
+    transform: scale(1.15);
   }
   .wb-dot-pin {
     width: 14px;
@@ -6353,10 +6363,10 @@
     return getPool().find(s => (s.sci || '').toLowerCase().trim() === clean) || null;
   }
 
-  function createStickerIcon(sp) {
+function createStickerIcon(sp) {
     if (sp && typeof buildStickerImgHTML === 'function') {
       const html = `<div class="wb-sticker-pin">${buildStickerImgHTML(sp, '', '')}</div>`;
-      return L.divIcon({ html, className: '', iconSize: [42, 42], iconAnchor: [21, 21], popupAnchor: [0, -22] });
+      return L.divIcon({ html, className: '', iconSize: [52, 52], iconAnchor: [26, 26], popupAnchor: [0, -24] });
     }
     return L.divIcon({ html: '<div class="wb-dot-pin"></div>', className: '', iconSize: [14, 14], iconAnchor: [7, 7] });
   }
@@ -6382,8 +6392,8 @@
       return;
     }
     map = L.map('wbLeafletMap', { zoomControl: false }).setView([userPos.lat, userPos.lon], 10);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap',
       maxZoom: 19
     }).addTo(map);
     markersLayer = L.layerGroup().addTo(map);
@@ -6444,43 +6454,50 @@
     statusEl.textContent = `Box: ${lifers.length} Lifer caricati sulla mappa.`;
   }
 
-  if (boxCsvInput) {
-    boxCsvInput.onchange = (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const lines = String(reader.result || '').split(/\r?\n/).filter(Boolean);
-        if (lines.length < 2) return;
-        const headers = parseCsvLine(lines[0]).map(h => h.toLowerCase());
-        const iSci = headers.findIndex(h => h.includes('scientific'));
-        const iLat = headers.findIndex(h => h === 'latitude');
-        const iLon = headers.findIndex(h => h === 'longitude');
-        const iLoc = headers.findIndex(h => h === 'location');
-        const iDate = headers.findIndex(h => h === 'date');
-        const iCount = headers.findIndex(h => h === 'count');
+  function importEbirdCsvForMap(file) {
+    if (!file || !/\.csv$/i.test(file.name)) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const lines = String(reader.result || '').split(/\r?\n/).filter(Boolean);
+      if (lines.length < 2) return;
+      const headers = parseCsvLine(lines[0]).map(h => h.toLowerCase());
+      const iSci = headers.findIndex(h => h.includes('scientific'));
+      const iLat = headers.findIndex(h => h === 'latitude');
+      const iLon = headers.findIndex(h => h === 'longitude');
+      const iLoc = headers.findIndex(h => h === 'location');
+      const iDate = headers.findIndex(h => h === 'date');
+      const iCount = headers.findIndex(h => h === 'count');
+      if (iSci === -1 || iLat === -1 || iLon === -1) return;
 
-        const firstBySci = new Map();
-        for (let r = 1; r < lines.length; r++) {
-          const cols = parseCsvLine(lines[r]);
-          const sci = (cols[iSci] || '').split(/\s+/).slice(0, 2).join(' ');
-          const lat = parseFloat(cols[iLat]);
-          const lon = parseFloat(cols[iLon]);
-          if (!sci || isNaN(lat) || isNaN(lon)) continue;
-          const date = cols[iDate] || '';
-          const prev = firstBySci.get(sci);
-          if (!prev || (date && prev.date && date < prev.date)) {
-            firstBySci.set(sci, { sci, lat, lon, loc: cols[iLoc] || '', date, count: cols[iCount] || '' });
-          }
+      const firstBySci = new Map();
+      for (let r = 1; r < lines.length; r++) {
+        const cols = parseCsvLine(lines[r]);
+        const sci = (cols[iSci] || '').split(/\s+/).slice(0, 2).join(' ');
+        const lat = parseFloat(cols[iLat]);
+        const lon = parseFloat(cols[iLon]);
+        if (!sci || isNaN(lat) || isNaN(lon)) continue;
+        const date = cols[iDate] || '';
+        const prev = firstBySci.get(sci);
+        if (!prev || (date && prev.date && date < prev.date)) {
+          firstBySci.set(sci, { sci, lat, lon, loc: cols[iLoc] || '', date, count: cols[iCount] || '' });
         }
-        const list = Array.from(firstBySci.values());
+      }
+      const list = Array.from(firstBySci.values());
+      if (list.length) {
         localStorage.setItem(BOX_LIFERS_STORAGE, JSON.stringify(list));
         renderBoxMode();
-      };
-      reader.readAsText(file);
-      boxCsvInput.value = '';
+      }
     };
+    reader.readAsText(file);
   }
+
+  // Intercetta automaticamente il caricamento CSV dal pulsante eBird del Pokédex
+  document.addEventListener('change', (e) => {
+    const inp = e.target;
+    if (inp && inp.tagName === 'INPUT' && inp.type === 'file' && inp.files && inp.files[0]) {
+      importEbirdCsvForMap(inp.files[0]);
+    }
+  }, true);
 
   /* === 2. MODALITA' RICERCA SPECIE (eBird 7g/30g + GBIF Anno/Sempre) === */
   async function runSpeciesSearch() {
