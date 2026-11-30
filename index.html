@@ -3,7 +3,8 @@
   
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="WatchBirding" />
@@ -5987,6 +5988,313 @@
   };
 
   refreshBtn.onclick = () => scanLocation(true);
+})();
+</script>
+<!-- === NAVIGAZIONE A SCORRIMENTO + MENU AUDIO + FIX DYNAMIC ISLAND === -->
+<style>
+  /* 1. Fix Dynamic Island / Notch su iOS PWA */
+  header {
+    padding-top: max(10px, env(safe-area-inset-top)) !important;
+    padding-left: max(12px, env(safe-area-inset-left)) !important;
+    padding-right: max(12px, env(safe-area-inset-right)) !important;
+  }
+  body {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  #wbScanModal {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  /* 2. Barra a scorrimento orizzontale stile Live/BirdDex */
+  .wb-nav-scroll {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    background: rgba(24, 24, 23, 0.06);
+    padding: 3px;
+    border-radius: 999px;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .wb-nav-scroll::-webkit-scrollbar { display: none; }
+
+  .wb-nav-tab {
+    flex: 0 0 auto;
+    border: none;
+    background: transparent;
+    color: inherit;
+    opacity: 0.7;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 13px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.18s ease, color 0.18s ease, opacity 0.18s ease;
+  }
+  .wb-nav-tab.is-active {
+    background: #181817;
+    color: #f5f5f2;
+    opacity: 1;
+  }
+  [data-theme="dark"] .wb-nav-scroll { background: rgba(255, 255, 255, 0.08); }
+  [data-theme="dark"] .wb-nav-tab.is-active { background: #f5f5f2; color: #181817; }
+
+  /* 3. Menu a tendina unico per Volume (Versi, SFX, Voce) */
+  .wb-audio-menu-wrap {
+    position: relative;
+    flex-shrink: 0;
+  }
+  .wb-audio-trigger {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 1px solid rgba(24, 24, 23, 0.15);
+    background: #181817;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 15px;
+  }
+  .wb-audio-popover {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 999;
+    background: #ffffff;
+    color: #181817;
+    border: 1px solid rgba(24, 24, 23, 0.14);
+    border-radius: 14px;
+    padding: 10px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 170px;
+  }
+  .wb-audio-popover.open { display: flex; }
+  [data-theme="dark"] .wb-audio-popover {
+    background: #1e1e1d;
+    color: #f5f5f2;
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+  .wb-audio-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  /* 4. Nuove viste dedicate (Radar, Radio, Mappa) */
+  .wb-extra-view {
+    display: none;
+    max-width: 680px;
+    margin: 16px auto;
+    padding: 0 16px 32px;
+  }
+  .wb-extra-view.active { display: block; }
+  .wb-card-panel {
+    border: 1px solid rgba(24, 24, 23, 0.12);
+    border-radius: 18px;
+    padding: 20px;
+    background: rgba(24, 24, 23, 0.02);
+  }
+  [data-theme="dark"] .wb-card-panel {
+    border-color: rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  /* Nasconde i vecchi pulsanti flottanti in basso (ora integrati nel menu) */
+  #wbScanFab, #bgRadioWrap {
+    display: none !important;
+  }
+</style>
+
+<!-- Viste dedicate per Radar, Radio e Mappa -->
+<section id="wbViewRadar" class="wb-extra-view">
+  <div class="wb-card-panel">
+    <h2 style="font-size:18px;font-weight:700;margin-bottom:6px;">Radar Habitat</h2>
+    <p style="font-size:13px;opacity:.7;">Modulo pronto per il collegamento: qui compariranno le specie probabili nella tua zona in base a GPS, mese e fascia oraria.</p>
+  </div>
+</section>
+
+<section id="wbViewRadio" class="wb-extra-view">
+  <div class="wb-card-panel">
+    <h2 style="font-size:18px;font-weight:700;margin-bottom:4px;">BirdGear Radio</h2>
+    <p style="font-size:12px;opacity:.65;margin-bottom:16px;">Colonna sonora dinamica basata su GPS e biomi OpenStreetMap.</p>
+    <div id="wbRadioMount" style="display:flex;flex-direction:column;gap:12px;"></div>
+  </div>
+</section>
+
+<section id="wbViewMappa" class="wb-extra-view">
+  <div class="wb-card-panel">
+    <h2 style="font-size:18px;font-weight:700;margin-bottom:6px;">Mappa Avvistamenti</h2>
+    <p style="font-size:13px;opacity:.7;">Modulo pronto per il collegamento: qui integreremo la mappa interattiva con le osservazioni recenti da eBird.</p>
+  </div>
+</section>
+
+<script>
+(function initUnifiedHeaderAndNav() {
+  const header = document.querySelector('header');
+  if (!header) return;
+
+  // Trova i bottoni originali Live e BirdDex
+  const allHeaderBtns = Array.from(header.querySelectorAll('button'));
+  const origLiveBtn = allHeaderBtns.find(b => /live/i.test(b.textContent.trim()));
+  const origDexBtn = allHeaderBtns.find(b => /birddex/i.test(b.textContent.trim()));
+  if (!origLiveBtn || !origDexBtn) return;
+
+  // Suono di scorrimento nativo del BirdDex
+  function playMenuTick() {
+    if (typeof playDexSfx === 'function') {
+      try { playDexSfx('tick'); } catch (_) {}
+    }
+  }
+
+  // 1. Crea la nuova barra a scorrimento al posto del vecchio contenitore Live/BirdDex
+  const origTabGroup = origLiveBtn.parentElement;
+  origTabGroup.style.display = 'none';
+
+  const navBar = document.createElement('nav');
+  navBar.className = 'wb-nav-scroll';
+  navBar.setAttribute('aria-label', 'Navigazione principale');
+
+  const tabs = [
+    { id: 'sonar',   label: 'Sonar' },
+    { id: 'birddex', label: 'BirdDex' },
+    { id: 'radar',   label: 'Radar' },
+    { id: 'scanner', label: 'Scanner' },
+    { id: 'radio',   label: 'Radio' },
+    { id: 'mappa',   label: 'Mappa' }
+  ];
+
+  const mainEl = document.querySelector('main');
+  const extraViews = {
+    radar: document.getElementById('wbViewRadar'),
+    radio: document.getElementById('wbViewRadio'),
+    mappa: document.getElementById('wbViewMappa')
+  };
+
+  // Sposta i controlli di BirdGear Radio dentro la nuova scheda Radio
+  const radioMount = document.getElementById('wbRadioMount');
+  const radioToggle = document.getElementById('bgRadioToggle');
+  const radioInfo = document.getElementById('bgRadioInfo');
+  const radioRefresh = document.getElementById('bgRadioRefresh');
+  if (radioMount && radioToggle && radioInfo) {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;';
+    radioToggle.style.padding = '8px 16px';
+    radioToggle.style.fontSize = '13px';
+    radioToggle.style.border = '1px solid rgba(24,24,23,0.18)';
+    if (radioRefresh) {
+      radioRefresh.style.color = 'inherit';
+      radioRefresh.style.borderColor = 'rgba(24,24,23,0.25)';
+      radioRefresh.style.width = '34px';
+      radioRefresh.style.height = '34px';
+    }
+    row.appendChild(radioToggle);
+    if (radioRefresh) row.appendChild(radioRefresh);
+    radioMount.appendChild(radioInfo);
+    radioMount.appendChild(row);
+  }
+
+  function setActiveTab(tabId) {
+    playMenuTick();
+
+    // Se tocca "Scanner", apre subito il modulo fotografico senza perdere la vista sotto
+    if (tabId === 'scanner') {
+      const fab = document.getElementById('wbScanFab');
+      if (fab) fab.click();
+      return;
+    }
+
+    navBar.querySelectorAll('.wb-nav-tab').forEach(btn => {
+      const active = btn.dataset.tab === tabId;
+      btn.classList.toggle('is-active', active);
+      if (active) btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    });
+
+    // Nasconde tutte le viste extra
+    Object.values(extraViews).forEach(v => v && v.classList.remove('active'));
+
+    if (tabId === 'sonar') {
+      if (mainEl) mainEl.style.display = '';
+      origLiveBtn.click();
+    } else if (tabId === 'birddex') {
+      if (mainEl) mainEl.style.display = '';
+      origDexBtn.click();
+    } else if (extraViews[tabId]) {
+      if (mainEl) mainEl.style.display = 'none';
+      extraViews[tabId].classList.add('active');
+    }
+  }
+
+  tabs.forEach((t, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wb-nav-tab' + (idx === 0 ? ' is-active' : '');
+    btn.dataset.tab = t.id;
+    btn.textContent = t.label;
+    btn.onclick = () => setActiveTab(t.id);
+    navBar.appendChild(btn);
+  });
+
+  origTabGroup.parentElement.insertBefore(navBar, origTabGroup);
+
+  // 2. Raggruppa i 3 pulsanti audio (Versi, SFX, Voce) in un unico menu a tendina
+  const sfxBtn = allHeaderBtns.find(b => /^sfx$/i.test(b.textContent.trim()));
+  const voceBtn = allHeaderBtns.find(b => /^voce$/i.test(b.textContent.trim()));
+  // Il bottone Versi è quello con l'icona volume subito prima di SFX
+  const versiBtn = sfxBtn ? sfxBtn.previousElementSibling : null;
+
+  if (sfxBtn && voceBtn) {
+    const audioWrap = document.createElement('div');
+    audioWrap.className = 'wb-audio-menu-wrap';
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'wb-audio-trigger';
+    trigger.title = 'Opzioni Audio';
+    trigger.innerHTML = '🔊';
+
+    const popover = document.createElement('div');
+    popover.className = 'wb-audio-popover';
+
+    function addAudioRow(labelText, existingBtn) {
+      if (!existingBtn) return;
+      const row = document.createElement('div');
+      row.className = 'wb-audio-row';
+      const lbl = document.createElement('span');
+      lbl.textContent = labelText;
+      row.appendChild(lbl);
+      row.appendChild(existingBtn); // Sposta il bottone reale preservando la sua logica!
+      popover.appendChild(row);
+    }
+
+    sfxBtn.parentElement.insertBefore(audioWrap, versiBtn || sfxBtn);
+    addAudioRow('Versi', versiBtn);
+    addAudioRow('Suoni (SFX)', sfxBtn);
+    addAudioRow('Voce Dex', voceBtn);
+
+    audioWrap.appendChild(trigger);
+    audioWrap.appendChild(popover);
+
+    trigger.onclick = (e) => {
+      e.stopPropagation();
+      playMenuTick();
+      popover.classList.toggle('open');
+    };
+    document.addEventListener('click', (e) => {
+      if (!audioWrap.contains(e.target)) popover.classList.remove('open');
+    });
+  }
 })();
 </script>
 </body>
