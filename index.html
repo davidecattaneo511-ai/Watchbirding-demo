@@ -6028,7 +6028,23 @@
 <script>
 (function initWatchBirdingUpgrade() {
   /* =========================================================
-     1. POSIZIONA LE VISTE EXTRA SOPRA AL FOOTER + HEADER PULITO
+     ICONE SVG MINIMALI (VOLUME + OCCHIO)
+     ========================================================= */
+  const SVG_VOLUME = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>`;
+  const SVG_EYE = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:5px;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
+
+  // Sostituisce eventuali emoji occhio nella scheda BirdDex (es. bottone Rivela/Identifica)
+  function replaceEyeEmojis() {
+    document.querySelectorAll('button, span').forEach(el => {
+      if (el.children.length === 0 && /👁️?/.test(el.textContent)) {
+        el.innerHTML = el.textContent.replace(/👁️?\s*/g, SVG_EYE);
+      }
+    });
+  }
+  replaceEyeEmojis();
+
+  /* =========================================================
+     1. VISTE EXTRA + HEADER PULITO
      ========================================================= */
   const mainEl = document.querySelector('main');
   const extraViews = {
@@ -6059,12 +6075,10 @@
       }
     }
 
-    // Nasconde esplicitamente il vecchio selettore Live/BirdDex
     if (origLiveBtn && origLiveBtn.parentElement) {
       origLiveBtn.parentElement.style.display = 'none';
     }
 
-    // Riga 1: Solo titolo "WatchBirding" pulito + Utility compatte
     const topRow = document.createElement('div');
     topRow.className = 'wb-header-top';
 
@@ -6083,7 +6097,7 @@
       trigger.type = 'button';
       trigger.className = 'wb-audio-trigger';
       trigger.title = 'Opzioni Audio';
-      trigger.innerHTML = '🔊';
+      trigger.innerHTML = SVG_VOLUME;
 
       const popover = document.createElement('div');
       popover.className = 'wb-audio-popover';
@@ -6122,10 +6136,8 @@
     topRow.appendChild(brandWrap);
     topRow.appendChild(utilsWrap);
 
-    // Nasconde tutti i vecchi contenitori residui dell'header
     Array.from(header.children).forEach(ch => { ch.style.display = 'none'; });
 
-    // Riga 2: Barra scorrevole
     const navBar = document.createElement('nav');
     navBar.className = 'wb-nav-scroll';
     const tabs = [
@@ -6197,15 +6209,12 @@
   }
 
   /* =========================================================
-     2. BIRDGEAR RADIO (VARIABILI DI STATO IN CIMA - ZERO CRASH)
+     2. BIRDGEAR RADIO (BACKGROUND iOS + PRIORITA' BIOMI)
      ========================================================= */
   const AUDIO_DIR = './audio/radio/';
   const TRANSITION_SFX = AUDIO_DIR + 'transizione.mp3';
-  const HOME_LAT = 45.673;
-  const HOME_LON = 9.082;
-  const HOME_RADIUS_M = 1200;
-  const RESCAN_INTERVAL_MS = 45000;
-  const MIN_MOVE_METERS = 120;
+  const RESCAN_INTERVAL_MS = 20000; // Controllo GPS ogni 20s
+  const MIN_MOVE_METERS = 70;       // Interroga OSM solo se ti sposti > 70m
 
   let isRadioOn = false;
   let currentZoneKey = null;
@@ -6243,6 +6252,7 @@
   const canvas = document.getElementById('wbRadioCanvas');
   const ctx = canvas ? canvas.getContext('2d') : null;
 
+  // Audio nativo puro (senza AudioContext) -> garantisce player iOS a schermo bloccato!
   const bgm = new Audio();
   bgm.loop = true;
   bgm.volume = currentVolume;
@@ -6251,30 +6261,21 @@
   sfx.preload = 'auto';
   sfx.volume = 0.8;
 
-  let audioCtx = null;
-  let analyser = null;
-  let dataArray = null;
-
-  function initAudioAnalyser() {
-    if (audioCtx) {
-      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-      return;
-    }
+  // Aggiorna il player multimediale di iPhone / schermata di blocco
+  function updateMediaSession(title, subtitle) {
+    if (!('mediaSession' in navigator)) return;
     try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      audioCtx = new AC();
-      analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 128;
-      const src = audioCtx.createMediaElementSource(bgm);
-      src.connect(analyser);
-      analyser.connect(audioCtx.destination);
-      dataArray = new Uint8Array(analyser.frequencyBinCount);
-    } catch (_) {
-      analyser = null;
-    }
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: title,
+        artist: subtitle || 'WatchBirding · BirdGear Radio',
+        album: 'BirdGear OST'
+      });
+      navigator.mediaSession.setActionHandler('play', () => bgm.play().catch(() => {}));
+      navigator.mediaSession.setActionHandler('pause', () => bgm.pause());
+    } catch (_) {}
   }
 
+  // Onda sintetizzatore fluida
   let wavePhase = 0;
   function drawWave() {
     requestAnimationFrame(drawWave);
@@ -6295,38 +6296,27 @@
     ctx.lineWidth = 2.5;
     ctx.beginPath();
 
-    if (isPlaying && analyser && dataArray) {
-      analyser.getByteTimeDomainData(dataArray);
-      const slice = w / dataArray.length;
-      for (let i = 0; i < dataArray.length; i++) {
-        const v = (dataArray[i] - 128) / 128;
-        const y = h / 2 + v * (h * 0.42) * Math.max(0.25, currentVolume);
-        if (i === 0) ctx.moveTo(0, y);
-        else ctx.lineTo(i * slice, y);
-      }
-    } else {
-      wavePhase += isPlaying ? 0.08 : 0.02;
-      const amp = isPlaying ? (18 + 26 * currentVolume) : 4;
-      for (let x = 0; x <= w; x += 4) {
-        const norm = x / w;
-        const env = Math.sin(norm * Math.PI);
-        const y = h / 2 + Math.sin(norm * 14 + wavePhase) * amp * env;
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
+    wavePhase += isPlaying ? 0.09 : 0.02;
+    const amp = isPlaying ? (14 + 34 * currentVolume) : 3;
+    for (let x = 0; x <= w; x += 4) {
+      const norm = x / w;
+      const env = Math.sin(norm * Math.PI);
+      const y = h / 2 + (Math.sin(norm * 14 + wavePhase) * 0.7 + Math.sin(norm * 27 - wavePhase * 1.4) * 0.3) * amp * env;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
     }
     ctx.stroke();
   }
   drawWave();
 
-  // Rotella Volume Interattiva
+  // Rotella Volume Interattiva (Touch + Mouse)
   const knobRing = document.getElementById('wbKnobRing');
   const knobPointer = document.getElementById('wbKnobPointer');
   const knobVal = document.getElementById('wbKnobVal');
 
   function applyVolume(vol) {
     currentVolume = Math.max(0, Math.min(1, vol));
-    bgm.volume = currentVolume;
+    try { bgm.volume = currentVolume; } catch (_) {}
     const pct = Math.round(currentVolume * 100);
     if (knobVal) knobVal.textContent = pct + '%';
     const deg = currentVolume * 270;
@@ -6337,7 +6327,7 @@
 
   if (knobRing) {
     let dragging = false;
-    const updateFromPointer = (clientX, clientY) => {
+    const updateFromCoords = (clientX, clientY) => {
       const rect = knobRing.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
@@ -6347,16 +6337,27 @@
       if (norm > 270) norm = norm > 315 ? 0 : 270;
       applyVolume(norm / 270);
     };
-    knobRing.addEventListener('pointerdown', (e) => {
+
+    knobRing.addEventListener('touchstart', (e) => {
+      e.preventDefault();
       dragging = true;
-      knobRing.setPointerCapture(e.pointerId);
-      updateFromPointer(e.clientX, e.clientY);
+      if (e.touches[0]) updateFromCoords(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: false });
+    knobRing.addEventListener('touchmove', (e) => {
+      if (!dragging) return;
+      e.preventDefault();
+      if (e.touches[0]) updateFromCoords(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: false });
+    knobRing.addEventListener('touchend', () => { dragging = false; });
+
+    knobRing.addEventListener('mousedown', (e) => {
+      dragging = true;
+      updateFromCoords(e.clientX, e.clientY);
     });
-    knobRing.addEventListener('pointermove', (e) => {
-      if (dragging) updateFromPointer(e.clientX, e.clientY);
+    window.addEventListener('mousemove', (e) => {
+      if (dragging) updateFromCoords(e.clientX, e.clientY);
     });
-    knobRing.addEventListener('pointerup', () => { dragging = false; });
-    knobRing.addEventListener('pointercancel', () => { dragging = false; });
+    window.addEventListener('mouseup', () => { dragging = false; });
   }
 
   function distanceMeters(lat1, lon1, lat2, lon2) {
@@ -6383,8 +6384,10 @@
     const isChange = currentZoneKey !== null && currentZoneKey !== newKey;
     currentZoneKey = newKey;
 
-    if (zoneTitle) zoneTitle.textContent = placeName ? `${z.label} · ${placeName}` : z.label;
+    const fullTitle = placeName ? `${z.label} · ${placeName}` : z.label;
+    if (zoneTitle) zoneTitle.textContent = fullTitle;
     if (trackName) trackName.textContent = `♪ ${z.file}`;
+    updateMediaSession(fullTitle, `BirdGear Radio · ${z.file}`);
 
     if (isChange && !bgm.paused) {
       bgm.pause();
@@ -6398,7 +6401,7 @@
     if (!isRadioOn) return;
 
     bgm.src = AUDIO_DIR + z.file;
-    bgm.volume = currentVolume;
+    try { bgm.volume = currentVolume; } catch (_) {}
     bgm.onerror = () => {
       if (trackName) trackName.textContent = `Manca: ${z.file}`;
     };
@@ -6411,7 +6414,8 @@
     }
   }
 
-  function pickZoneFromOsmElements(elements, nominatimData) {
+  // Biomi naturali HANNO PRIORITA' su Lazzate (così al Bosco del Battù parte bosco.mp3!)
+  function pickZoneFromOsmElements(elements, nominatimData, isLazzate) {
     const has = (fn) => elements.some(el => el.tags && fn(el.tags));
     if (has(t => t.leisure === 'nature_reserve' || t.boundary === 'protected_area')) return 'oasi';
     if (has(t => t.natural === 'wetland' || Boolean(t.wetland))) return 'palude';
@@ -6419,11 +6423,15 @@
     if (has(t => ['river', 'stream', 'canal'].includes(t.waterway))) return 'fiume';
     if (has(t => ['coastline', 'beach', 'bay'].includes(t.natural))) return 'mare';
     if (has(t => ['peak', 'cliff', 'glacier', 'ridge', 'bare_rock'].includes(t.natural) || t.mountain_pass === 'yes')) return 'montagna';
-    if (has(t => t.natural === 'wood' || t.landuse === 'forest')) return 'bosco';
+    if (has(t => t.natural === 'wood' || t.landuse === 'forest' || /bosco|foresta/i.test(t.name || ''))) return 'bosco';
     if (has(t => ['park', 'garden'].includes(t.leisure))) return 'parco';
     if (has(t => ['castle', 'ruins', 'monument'].includes(t.historic) || t.tourism === 'museum')) return 'storico';
     if (has(t => t.railway === 'station' || t.amenity === 'ferry_terminal')) return 'stazione';
     if (has(t => ['mall', 'supermarket'].includes(t.shop))) return 'negozio';
+
+    // Se non sei in un bioma naturale specifico ma sei nel comune di Lazzate -> casa.mp3
+    if (isLazzate) return 'casa';
+
     if (has(t => ['farmland', 'meadow', 'vineyard', 'orchard'].includes(t.landuse) || ['heath', 'grassland'].includes(t.natural))) return 'campagna';
 
     const addr = nominatimData?.address || {};
@@ -6458,44 +6466,33 @@
         lastLat = lat;
         lastLon = lon;
 
-        if (distanceMeters(lat, lon, HOME_LAT, HOME_LON) <= HOME_RADIUS_M) {
-          await switchZone('casa', 'Lazzate');
-          isScanning = false;
-          return;
-        }
+        if (trackName) trackName.textContent = 'Analisi zona e bioma...';
 
-        if (trackName) trackName.textContent = 'Rilevamento comune...';
-        const nomRes = await fetchWithTimeout(
-          `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=14`,
-          {},
-          4500
-        ).then(r => r.ok ? r.json() : null).catch(() => null);
+        const ovQuery = `[out:json][timeout:5];nwr(around:180,${lat},${lon})[~"^(natural|waterway|landuse|leisure|historic|railway|shop)$"~"."];out tags 25;`;
+
+        const [nomRes, elements] = await Promise.all([
+          fetchWithTimeout(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=14`, {}, 4500)
+            .then(r => r.ok ? r.json() : null).catch(() => null),
+          (async () => {
+            for (const ep of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
+              try {
+                const r = await fetchWithTimeout(ep, { method: 'POST', body: 'data=' + encodeURIComponent(ovQuery) }, 5000);
+                if (r.ok) {
+                  const j = await r.json();
+                  return j.elements || [];
+                }
+              } catch (_) {}
+            }
+            return [];
+          })()
+        ]);
 
         const addr = nomRes?.address || {};
         const placeName = addr.village || addr.town || addr.city || addr.municipality || addr.suburb || '';
         const allAddrText = Object.values(addr).join(' ').toLowerCase();
+        const isLazzate = allAddrText.includes('lazzate');
 
-        if (allAddrText.includes('lazzate')) {
-          await switchZone('casa', 'Lazzate');
-          isScanning = false;
-          return;
-        }
-
-        if (trackName) trackName.textContent = 'Analisi bioma...';
-        const ovQuery = `[out:json][timeout:5];nwr(around:200,${lat},${lon})[~"^(natural|waterway|landuse|leisure|historic|railway|shop)$"~"."];out tags 25;`;
-        let elements = [];
-        for (const ep of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
-          try {
-            const r = await fetchWithTimeout(ep, { method: 'POST', body: 'data=' + encodeURIComponent(ovQuery) }, 5000);
-            if (r.ok) {
-              const j = await r.json();
-              elements = j.elements || [];
-              break;
-            }
-          } catch (_) {}
-        }
-
-        const zoneKey = pickZoneFromOsmElements(elements, nomRes);
+        const zoneKey = pickZoneFromOsmElements(elements, nomRes, isLazzate);
         if (zoneKey !== currentZoneKey) {
           await switchZone(zoneKey, placeName);
         } else {
@@ -6503,7 +6500,7 @@
           if (z && trackName) trackName.textContent = `♪ ${z.file}`;
         }
       } catch (_) {
-        if (trackName) trackName.textContent = 'Rete lenta, riprovo tra 45s';
+        if (trackName) trackName.textContent = 'Rete lenta, riprovo tra 20s';
       } finally {
         isScanning = false;
       }
@@ -6511,14 +6508,13 @@
       if (zoneTitle) zoneTitle.textContent = 'GPS non attivo';
       if (trackName) trackName.textContent = `Codice ${err.code}`;
       isScanning = false;
-    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 });
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 });
   }
 
   if (powerBtn) {
     powerBtn.onclick = () => {
       isRadioOn = !isRadioOn;
       if (isRadioOn) {
-        initAudioAnalyser();
         powerBtn.textContent = '■ Spegni Radio';
         powerBtn.classList.add('active');
         if (liveBadge) { liveBadge.textContent = 'SCAN'; liveBadge.classList.add('live'); }
