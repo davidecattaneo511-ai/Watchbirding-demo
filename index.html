@@ -5651,361 +5651,76 @@
   };
 })();
 </script>
-<!-- === BIRDGEAR RADIO (GPS + OPENSTREETMAP) === -->
+<!-- === WATCHBIRDING UI UNIFICATA + BIRDGEAR RADIO SYNTH + FIX SAFARI PWA === -->
 <style>
-  #bgRadioWrap {
-    position: fixed;
-    left: 14px;
-    bottom: 16px;
-    z-index: 950;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    background: rgba(24, 24, 23, 0.92);
-    color: #f5f5f2;
-    padding: 8px 12px;
-    border-radius: 999px;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
-    font-family: system-ui, -apple-system, sans-serif;
-    font-size: 12px;
-    backdrop-filter: blur(8px);
-    max-width: calc(100vw - 92px);
-  }
-  #bgRadioToggle {
-    background: #f5f5f2;
-    color: #181817;
-    border: none;
-    border-radius: 999px;
-    padding: 5px 10px;
-    font-weight: 700;
-    font-size: 11px;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  #bgRadioToggle.active {
-    background: #22c55e;
-    color: #052e16;
-  }
-  #bgRadioInfo {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    line-height: 1.2;
-  }
-  #bgRadioZone {
-    font-weight: 700;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  #bgRadioStatus {
-    font-size: 10px;
-    opacity: 0.75;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  #bgRadioRefresh {
-    background: transparent;
-    color: #f5f5f2;
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    border-radius: 50%;
-    width: 26px;
-    height: 26px;
-    font-size: 12px;
-    cursor: pointer;
-    flex-shrink: 0;
-    display: none;
-    align-items: center;
-    justify-content: center;
-  }
-</style>
-
-<div id="bgRadioWrap">
-  <button id="bgRadioToggle" type="button">♪ Radio OFF</button>
-  <div id="bgRadioInfo">
-    <span id="bgRadioZone">BirdGear Radio</span>
-    <span id="bgRadioStatus">Tocca per attivare GPS</span>
-  </div>
-  <button id="bgRadioRefresh" type="button" title="Riscansiona zona ora">↻</button>
-</div>
-
-<script>
-(function initBirdGearRadio() {
-  const AUDIO_DIR = './audio/radio/';
-  const TRANSITION_SFX = AUDIO_DIR + 'transizione.mp3';
-
-  // Coordinate "Paese Natale" (Lazzate) e raggio in metri
-  const HOME_LAT = 45.673;
-  const HOME_LON = 9.082;
-  const HOME_RADIUS_M = 800;
-
-  // Frequenza di riscanning: controlla ogni 45s, ma interroga OSM solo se ti sei spostato > 120m
-  const RESCAN_INTERVAL_MS = 45000;
-  const MIN_MOVE_METERS = 120;
-  const TARGET_VOLUME = 0.55;
-
-  const ZONES = {
-    casa:            { label: 'Paese Natale',       file: 'casa.mp3' },
-    oasi:            { label: 'Oasi / Riserva',     file: 'oasi.mp3' },
-    palude:          { label: 'Palude / Canneto',   file: 'palude.mp3' },
-    lago:            { label: 'Lago / Stagno',      file: 'lago.mp3' },
-    fiume:           { label: 'Fiume / Torrente',   file: 'fiume.mp3' },
-    mare:            { label: 'Mare / Costa',       file: 'mare.mp3' },
-    montagna:        { label: 'Montagna / Vetta',   file: 'montagna.mp3' },
-    bosco:           { label: 'Bosco / Foresta',    file: 'bosco.mp3' },
-    parco:           { label: 'Parco Urbano',       file: 'parco.mp3' },
-    storico:         { label: 'Luogo Storico',      file: 'storico.mp3' },
-    stazione:        { label: 'Stazione / Porto',   file: 'stazione.mp3' },
-    negozio:         { label: 'Centro / Mercato',   file: 'negozio.mp3' },
-    campagna:        { label: 'Campagna / Brughiera', file: 'campagna.mp3' },
-    citta:           { label: 'Grande Città',       file: 'citta.mp3' },
-    paese:           { label: 'Paese / Borgo',      file: 'paese.mp3' },
-    percorso_giorno: { label: 'Percorso (Giorno)',  file: 'percorso_giorno.mp3' },
-    percorso_notte:  { label: 'Percorso (Notte)',   file: 'percorso_notte.mp3' }
-  };
-
-  const toggleBtn = document.getElementById('bgRadioToggle');
-  const refreshBtn = document.getElementById('bgRadioRefresh');
-  const zoneEl = document.getElementById('bgRadioZone');
-  const statusEl = document.getElementById('bgRadioStatus');
-
-  const bgm = new Audio();
-  bgm.loop = true;
-  bgm.volume = TARGET_VOLUME;
-
-  const sfx = new Audio(TRANSITION_SFX);
-  sfx.preload = 'auto';
-  sfx.volume = 0.8;
-
-  let isRadioOn = false;
-  let currentZoneKey = null;
-  let lastLat = null;
-  let lastLon = null;
-  let scanTimer = null;
-  let isScanning = false;
-
-  // Distanza Haversine in metri
-  function distanceMeters(lat1, lon1, lat2, lon2) {
-    const R = 6371000;
-    const toRad = d => (d * Math.PI) / 180;
-    const dLat = toRad(lat2 - lat1);
-    const dLon = toRad(lon2 - lon1);
-    const a = Math.sin(dLat / 2) ** 2 +
-              Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  :root {
+    --wb-header-h: 102px;
   }
 
-  // Sblocco audio per iOS Safari/Chrome al primo tap
-  function unlockAudio() {
-    [bgm, sfx].forEach(a => {
-      const prevMuted = a.muted;
-      a.muted = true;
-      a.play().then(() => { a.pause(); a.muted = prevMuted; }).catch(() => { a.muted = prevMuted; });
-    });
-  }
-
-  function fadeVolume(audio, toVol, durationMs = 600) {
-    return new Promise(resolve => {
-      const startVol = audio.volume;
-      const steps = 15;
-      const stepTime = durationMs / steps;
-      let i = 0;
-      const iv = setInterval(() => {
-        i++;
-        audio.volume = Math.max(0, Math.min(1, startVol + (toVol - startVol) * (i / steps)));
-        if (i >= steps) {
-          clearInterval(iv);
-          resolve();
-        }
-      }, stepTime);
-    });
-  }
-
-  async function switchZone(newKey, placeName = '') {
-    const z = ZONES[newKey] || ZONES.percorso_giorno;
-    const isChange = currentZoneKey !== null && currentZoneKey !== newKey;
-    currentZoneKey = newKey;
-
-    zoneEl.textContent = placeName ? `${z.label} · ${placeName}` : z.label;
-    statusEl.textContent = `♪ ${z.file}`;
-
-    const nextSrc = AUDIO_DIR + z.file;
-
-    // Se cambia zona, sfuma e riproduce il suono di transizione
-    if (isChange && !bgm.paused) {
-      await fadeVolume(bgm, 0, 500);
-      bgm.pause();
-      try {
-        sfx.currentTime = 0;
-        await sfx.play();
-        await new Promise(r => setTimeout(r, 900));
-      } catch (_) {}
-    }
-
-    if (!isRadioOn) return;
-
-    bgm.src = nextSrc;
-    bgm.volume = 0;
-    bgm.onerror = () => {
-      statusEl.textContent = `File mancante: audio/radio/${z.file}`;
-    };
-
-    try {
-      await bgm.play();
-      await fadeVolume(bgm, TARGET_VOLUME, 700);
-    } catch (_) {
-      statusEl.textContent = `Carica: audio/radio/${z.file}`;
-    }
-  }
-
-  // Classifica i tag OSM raccolti entro 250m secondo gerarchia di priorità
-  function pickZoneFromOsmElements(elements, nominatimData) {
-    const has = (fn) => elements.some(el => el.tags && fn(el.tags));
-
-    if (has(t => t.leisure === 'nature_reserve' || t.boundary === 'protected_area')) return 'oasi';
-    if (has(t => t.natural === 'wetland' || Boolean(t.wetland))) return 'palude';
-    if (has(t => t.natural === 'water' || ['lake', 'pond', 'reservoir'].includes(t.water))) return 'lago';
-    if (has(t => ['river', 'stream', 'canal'].includes(t.waterway))) return 'fiume';
-    if (has(t => ['coastline', 'beach', 'bay'].includes(t.natural))) return 'mare';
-    if (has(t => ['peak', 'cliff', 'glacier', 'ridge', 'bare_rock'].includes(t.natural) || t.mountain_pass === 'yes')) return 'montagna';
-    if (has(t => t.natural === 'wood' || t.landuse === 'forest')) return 'bosco';
-    if (has(t => ['park', 'garden'].includes(t.leisure))) return 'parco';
-    if (has(t => ['castle', 'ruins', 'monument'].includes(t.historic) || t.tourism === 'museum' || t.amenity === 'place_of_worship')) return 'storico';
-    if (has(t => t.railway === 'station' || t.amenity === 'ferry_terminal' || t.aeroway === 'aerodrome')) return 'stazione';
-    if (has(t => ['mall', 'supermarket'].includes(t.shop) || t.amenity === 'marketplace')) return 'negozio';
-    if (has(t => ['farmland', 'meadow', 'vineyard', 'orchard'].includes(t.landuse) || ['heath', 'grassland'].includes(t.natural))) return 'campagna';
-    const placeName = nomRes?.address?.village || nomRes?.address?.town || nomRes?.address?.city || nomRes?.address?.municipality || '';
-
-        // Confine amministrativo esatto del comune di Lazzate (via OSM)
-        let zoneKey;
-        if (placeName.toLowerCase() === 'lazzate') {
-          zoneKey = 'casa';
-        } else {
-          zoneKey = pickZoneFromOsmElements(ovRes.elements || [], nomRes);
-        }
-
-    const addr = nominatimData?.address || {};
-    if (has(t => ['commercial', 'retail'].includes(t.landuse)) || addr.city) return 'citta';
-    if (has(t => t.landuse === 'residential') || addr.town || addr.village) return 'paese';
-
-    const hour = new Date().getHours();
-    return (hour >= 20 || hour < 6) ? 'percorso_notte' : 'percorso_giorno';
-  }
-
-  async function scanLocation(force = false) {
-    if (!isRadioOn || isScanning) return;
-    if (!('geolocation' in navigator)) {
-      statusEl.textContent = 'GPS non supportato';
-      return;
-    }
-
-    isScanning = true;
-    statusEl.textContent = 'Scansione GPS...';
-
-    navigator.geolocation.getCurrentPosition(async (pos) => {
-      try {
-        const lat = pos.coords.latitude;
-        const lon = pos.coords.longitude;
-
-        // Se non è forzato e ti sei spostato meno di 120m, mantiene la zona attuale
-        if (!force && lastLat !== null && distanceMeters(lastLat, lastLon, lat, lon) < MIN_MOVE_METERS) {
-          const z = ZONES[currentZoneKey];
-          if (z) statusEl.textContent = `♪ ${z.file}`;
-          isScanning = false;
-          return;
-        }
-
-        lastLat = lat;
-        lastLon = lon;
-
-        statusEl.textContent = 'Analisi mappa OSM...';
-
-        // 2. Query leggera Overpass (raggio 250m) + Nominatim in parallelo
-        const overpassQuery =
-          `[out:json][timeout:8];(` +
-          `nwr(around:250,${lat},${lon})[natural];` +
-          `nwr(around:250,${lat},${lon})[waterway];` +
-          `nwr(around:250,${lat},${lon})[landuse];` +
-          `nwr(around:250,${lat},${lon})[leisure];` +
-          `nwr(around:250,${lat},${lon})[historic];` +
-          `nwr(around:250,${lat},${lon})[amenity~"place_of_worship|ferry_terminal|marketplace"];` +
-          `nwr(around:250,${lat},${lon})[railway=station];` +
-          `nwr(around:250,${lat},${lon})[shop~"mall|supermarket"];` +
-          `);out tags 40;`;
-
-        const [ovRes, nomRes] = await Promise.all([
-          fetch('https://overpass-api.de/api/interpreter', {
-            method: 'POST',
-            body: 'data=' + encodeURIComponent(overpassQuery)
-          }).then(r => r.ok ? r.json() : { elements: [] }).catch(() => ({ elements: [] })),
-          fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=14`)
-            .then(r => r.ok ? r.json() : null).catch(() => null)
-        ]);
-
-        const zoneKey = pickZoneFromOsmElements(ovRes.elements || [], nomRes);
-        const placeName = nomRes?.address?.village || nomRes?.address?.town || nomRes?.address?.city || nomRes?.address?.suburb || '';
-
-        if (zoneKey !== currentZoneKey) {
-          await switchZone(zoneKey, placeName);
-        } else {
-          const z = ZONES[currentZoneKey];
-          statusEl.textContent = `♪ ${z.file}`;
-        }
-      } catch (err) {
-        statusEl.textContent = 'Errore rete OSM (riprovo tra 45s)';
-      } finally {
-        isScanning = false;
-      }
-    }, (err) => {
-      statusEl.textContent = `GPS negato/errore (${err.code})`;
-      isScanning = false;
-    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 });
-  }
-
-  toggleBtn.onclick = () => {
-    isRadioOn = !isRadioOn;
-    if (isRadioOn) {
-      unlockAudio();
-      toggleBtn.textContent = '♪ Radio ON';
-      toggleBtn.classList.add('active');
-      refreshBtn.style.display = 'flex';
-      scanLocation(true);
-      scanTimer = setInterval(() => scanLocation(false), RESCAN_INTERVAL_MS);
-    } else {
-      toggleBtn.textContent = '♪ Radio OFF';
-      toggleBtn.classList.remove('active');
-      refreshBtn.style.display = 'none';
-      clearInterval(scanTimer);
-      scanTimer = null;
-      bgm.pause();
-      currentZoneKey = null;
-      lastLat = null;
-      lastLon = null;
-      zoneEl.textContent = 'BirdGear Radio';
-      statusEl.textContent = 'In pausa';
-    }
-  };
-
-  refreshBtn.onclick = () => scanLocation(true);
-})();
-</script>
-<!-- === NAVIGAZIONE A SCORRIMENTO + MENU AUDIO + FIX DYNAMIC ISLAND === -->
-<style>
-  /* 1. Fix Dynamic Island / Notch su iOS PWA */
+  /* 1. Fix Dynamic Island su Header, BirdDex Fullscreen e Sidebar */
   header {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 1050 !important;
     padding-top: max(10px, env(safe-area-inset-top)) !important;
-    padding-left: max(12px, env(safe-area-inset-left)) !important;
-    padding-right: max(12px, env(safe-area-inset-right)) !important;
+    padding-left: max(14px, env(safe-area-inset-left)) !important;
+    padding-right: max(14px, env(safe-area-inset-right)) !important;
+    padding-bottom: 10px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    background: var(--bg, #ffffff);
+  }
+  [data-theme="dark"] header {
+    background: var(--bg, #121211);
   }
   body {
     padding-bottom: env(safe-area-inset-bottom);
   }
-  #wbScanModal {
-    padding-top: env(safe-area-inset-top);
+
+  /* BirdDex Fullscreen sotto Dynamic Island */
+  #stickerSheetBackdrop.dex-fullscreen,
+  #stickerSheetBackdrop {
+    padding-top: env(safe-area-inset-top) !important;
+  }
+  #dexFsHeader {
+    padding-top: max(10px, env(safe-area-inset-top)) !important;
+  }
+  #dexGen5Sidebar {
+    padding-top: max(12px, env(safe-area-inset-top)) !important;
   }
 
-  /* 2. Barra a scorrimento orizzontale stile Live/BirdDex */
+  /* Scanner agganciato sotto l'header così il menu resta sempre visibile */
+  #wbScanModal {
+    top: var(--wb-header-h) !important;
+    height: calc(100dvh - var(--wb-header-h)) !important;
+    z-index: 980 !important;
+  }
+
+  /* Riga 1 Header: Logo intero + Utility compatte */
+  .wb-header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+  }
+  .wb-header-top h1,
+  .wb-header-top a,
+  .wb-brand-fix {
+    white-space: nowrap !important;
+    overflow: visible !important;
+    text-overflow: unset !important;
+    flex-shrink: 0 !important;
+  }
+  .wb-header-utils {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  /* Riga 2 Header: Barra a scorrimento pulita */
   .wb-nav-scroll {
     display: flex;
     align-items: center;
@@ -6016,8 +5731,7 @@
     background: rgba(24, 24, 23, 0.06);
     padding: 3px;
     border-radius: 999px;
-    flex: 1 1 auto;
-    min-width: 0;
+    width: 100%;
   }
   .wb-nav-scroll::-webkit-scrollbar { display: none; }
 
@@ -6026,10 +5740,10 @@
     border: none;
     background: transparent;
     color: inherit;
-    opacity: 0.7;
+    opacity: 0.68;
     font-size: 13px;
     font-weight: 600;
-    padding: 6px 13px;
+    padding: 6px 14px;
     border-radius: 999px;
     cursor: pointer;
     white-space: nowrap;
@@ -6043,11 +5757,8 @@
   [data-theme="dark"] .wb-nav-scroll { background: rgba(255, 255, 255, 0.08); }
   [data-theme="dark"] .wb-nav-tab.is-active { background: #f5f5f2; color: #181817; }
 
-  /* 3. Menu a tendina unico per Volume (Versi, SFX, Voce) */
-  .wb-audio-menu-wrap {
-    position: relative;
-    flex-shrink: 0;
-  }
+  /* Menu Audio unico (Versi, SFX, Voce) */
+  .wb-audio-menu-wrap { position: relative; flex-shrink: 0; }
   .wb-audio-trigger {
     width: 34px;
     height: 34px;
@@ -6059,23 +5770,27 @@
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    font-size: 15px;
+    font-size: 14px;
+  }
+  [data-theme="dark"] .wb-audio-trigger {
+    background: #f5f5f2;
+    color: #181817;
   }
   .wb-audio-popover {
     position: absolute;
     top: calc(100% + 8px);
     right: 0;
-    z-index: 999;
+    z-index: 1100;
     background: #ffffff;
     color: #181817;
     border: 1px solid rgba(24, 24, 23, 0.14);
     border-radius: 14px;
-    padding: 10px;
+    padding: 10px 12px;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
     display: none;
     flex-direction: column;
     gap: 8px;
-    min-width: 170px;
+    min-width: 175px;
   }
   .wb-audio-popover.open { display: flex; }
   [data-theme="dark"] .wb-audio-popover {
@@ -6092,17 +5807,20 @@
     font-weight: 600;
   }
 
-  /* 4. Nuove viste dedicate (Radar, Radio, Mappa) */
+  /* Nasconde i vecchi bottoni flottanti */
+  #wbScanFab, #bgRadioWrap { display: none !important; }
+
+  /* Viste Extra (Radar, Radio, Mappa) */
   .wb-extra-view {
     display: none;
-    max-width: 680px;
-    margin: 16px auto;
-    padding: 0 16px 32px;
+    max-width: 560px;
+    margin: 14px auto 40px;
+    padding: 0 16px;
   }
   .wb-extra-view.active { display: block; }
   .wb-card-panel {
     border: 1px solid rgba(24, 24, 23, 0.12);
-    border-radius: 18px;
+    border-radius: 20px;
     padding: 20px;
     background: rgba(24, 24, 23, 0.02);
   }
@@ -6111,13 +5829,184 @@
     background: rgba(255, 255, 255, 0.03);
   }
 
-  /* Nasconde i vecchi pulsanti flottanti in basso (ora integrati nel menu) */
-  #wbScanFab, #bgRadioWrap {
-    display: none !important;
+  /* === DESIGN SYNTH RADIO === */
+  .wb-radio-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
   }
+  .wb-radio-screen {
+    background: #181817;
+    color: #f5f5f2;
+    border-radius: 16px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .wb-radio-screen-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .wb-radio-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #a3a3a0;
+  }
+  .wb-radio-badge.live {
+    background: rgba(34, 197, 94, 0.18);
+    color: #4ade80;
+  }
+  #wbRadioCanvas {
+    width: 100%;
+    height: 76px;
+    display: block;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .wb-radio-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+  #wbRadioZoneTitle {
+    font-size: 15px;
+    font-weight: 700;
+  }
+  #wbRadioTrackName {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    opacity: 0.7;
+  }
+
+  /* Rotella Volume Tattile */
+  .wb-radio-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .wb-knob-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin: 0 auto;
+    user-select: none;
+    touch-action: none;
+  }
+  .wb-knob-ring {
+    position: relative;
+    width: 132px;
+    height: 132px;
+    border-radius: 50%;
+    background: conic-gradient(
+      from 225deg,
+      #181817 0deg,
+      #181817 var(--vol-deg, 150deg),
+      rgba(24, 24, 23, 0.12) var(--vol-deg, 150deg),
+      rgba(24, 24, 23, 0.12) 270deg,
+      transparent 270deg
+    );
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: grab;
+  }
+  [data-theme="dark"] .wb-knob-ring {
+    background: conic-gradient(
+      from 225deg,
+      #f5f5f2 0deg,
+      #f5f5f2 var(--vol-deg, 150deg),
+      rgba(255, 255, 255, 0.14) var(--vol-deg, 150deg),
+      rgba(255, 255, 255, 0.14) 270deg,
+      transparent 270deg
+    );
+  }
+  .wb-knob-dial {
+    width: 108px;
+    height: 108px;
+    border-radius: 50%;
+    background: #f5f5f2;
+    border: 2px solid rgba(24, 24, 23, 0.15);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12), inset 0 2px 4px rgba(255, 255, 255, 0.8);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  [data-theme="dark"] .wb-knob-dial {
+    background: #1e1e1d;
+    border-color: rgba(255, 255, 255, 0.18);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  }
+  .wb-knob-pointer {
+    position: absolute;
+    inset: 0;
+    transform: rotate(var(--knob-rot, 15deg));
+    pointer-events: none;
+  }
+  .wb-knob-pointer::after {
+    content: '';
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 4px;
+    height: 14px;
+    border-radius: 99px;
+    background: #181817;
+  }
+  [data-theme="dark"] .wb-knob-pointer::after { background: #f5f5f2; }
+  .wb-knob-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .wb-radio-btn-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+    min-width: 150px;
+  }
+  .wb-radio-btn {
+    padding: 11px 16px;
+    border-radius: 12px;
+    border: 1px solid rgba(24, 24, 23, 0.18);
+    background: transparent;
+    color: inherit;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    text-align: center;
+  }
+  .wb-radio-btn.primary {
+    background: #181817;
+    color: #f5f5f2;
+    border-color: #181817;
+  }
+  .wb-radio-btn.primary.active {
+    background: #16a34a;
+    border-color: #16a34a;
+    color: #ffffff;
+  }
+  [data-theme="dark"] .wb-radio-btn { border-color: rgba(255, 255, 255, 0.2); }
+  [data-theme="dark"] .wb-radio-btn.primary { background: #f5f5f2; color: #181817; }
+  [data-theme="dark"] .wb-radio-btn.primary.active { background: #22c55e; color: #052e16; }
 </style>
 
-<!-- Viste dedicate per Radar, Radio e Mappa -->
+<!-- Viste dedicate -->
 <section id="wbViewRadar" class="wb-extra-view">
   <div class="wb-card-panel">
     <h2 style="font-size:18px;font-weight:700;margin-bottom:6px;">Radar Habitat</h2>
@@ -6126,10 +6015,38 @@
 </section>
 
 <section id="wbViewRadio" class="wb-extra-view">
-  <div class="wb-card-panel">
-    <h2 style="font-size:18px;font-weight:700;margin-bottom:4px;">BirdGear Radio</h2>
-    <p style="font-size:12px;opacity:.65;margin-bottom:16px;">Colonna sonora dinamica basata su GPS e biomi OpenStreetMap.</p>
-    <div id="wbRadioMount" style="display:flex;flex-direction:column;gap:12px;"></div>
+  <div class="wb-card-panel wb-radio-shell">
+    <div class="wb-radio-screen">
+      <div class="wb-radio-screen-top">
+        <span style="font-weight:700;font-size:13px;">BIRDGEAR RADIO</span>
+        <span id="wbRadioLiveBadge" class="wb-radio-badge">STANDBY</span>
+      </div>
+      <canvas id="wbRadioCanvas" width="480" height="152"></canvas>
+      <div class="wb-radio-meta">
+        <span id="wbRadioZoneTitle">In attesa di GPS</span>
+        <span id="wbRadioTrackName">---</span>
+      </div>
+    </div>
+
+    <div class="wb-radio-controls">
+      <div class="wb-knob-wrap" id="wbVolumeKnob" title="Trascina per regolare il volume">
+        <div class="wb-knob-ring" id="wbKnobRing">
+          <div class="wb-knob-dial">
+            <div class="wb-knob-pointer" id="wbKnobPointer"></div>
+            <span class="wb-knob-val" id="wbKnobVal">55%</span>
+          </div>
+        </div>
+        <span style="font-size:11px;opacity:.65;font-weight:600;letter-spacing:.04em;">VOLUME</span>
+      </div>
+
+      <div class="wb-radio-btn-col">
+        <button id="wbRadioPowerBtn" type="button" class="wb-radio-btn primary">♪ Accendi Radio</button>
+        <button id="wbRadioRescanBtn" type="button" class="wb-radio-btn">↻ Riscansiona Zona</button>
+        <div id="wbRadioHint" style="font-size:11px;opacity:.65;line-height:1.35;">
+          Rileva automaticamente Lazzate e i biomi OpenStreetMap intorno a te.
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -6141,160 +6058,528 @@
 </section>
 
 <script>
-(function initUnifiedHeaderAndNav() {
+(function initWatchBirdingUpgrade() {
+  /* =========================================================
+     1. HEADER SU DUE RIGHE + MENU SCORREVOLE + MENU AUDIO
+     ========================================================= */
   const header = document.querySelector('header');
-  if (!header) return;
+  if (header) {
+    const allBtns = Array.from(header.querySelectorAll('button'));
+    const origLiveBtn = allBtns.find(b => /live/i.test(b.textContent.trim()));
+    const origDexBtn = allBtns.find(b => /birddex/i.test(b.textContent.trim()));
+    const sfxBtn = allBtns.find(b => /^sfx$/i.test(b.textContent.trim()));
+    const voceBtn = allBtns.find(b => /^voce$/i.test(b.textContent.trim()));
+    const versiBtn = sfxBtn ? sfxBtn.previousElementSibling : null;
+    const ebirdBtn = allBtns.find(b => /ebird/i.test(b.textContent.trim()));
+    const themeBtn = allBtns[allBtns.length - 1];
 
-  // Trova i bottoni originali Live e BirdDex
-  const allHeaderBtns = Array.from(header.querySelectorAll('button'));
-  const origLiveBtn = allHeaderBtns.find(b => /live/i.test(b.textContent.trim()));
-  const origDexBtn = allHeaderBtns.find(b => /birddex/i.test(b.textContent.trim()));
-  if (!origLiveBtn || !origDexBtn) return;
-
-  // Suono di scorrimento nativo del BirdDex
-  function playMenuTick() {
-    if (typeof playDexSfx === 'function') {
-      try { playDexSfx('tick'); } catch (_) {}
+    function playMenuTick() {
+      if (typeof playDexSfx === 'function') {
+        try { playDexSfx('tick'); } catch (_) {}
+      }
     }
+
+    // Trova il logo/titolo WatchBirding
+    const brandEl = header.querySelector('h1, .brand, [class*="logo"]') || header.firstElementChild;
+
+    // Crea riga 1 (Brand intero + Utility compatte)
+    const topRow = document.createElement('div');
+    topRow.className = 'wb-header-top';
+
+    const brandWrap = document.createElement('div');
+    brandWrap.className = 'wb-brand-fix';
+    if (brandEl && brandEl !== origLiveBtn?.parentElement) {
+      // Rimuove eventuali classi truncate di Tailwind
+      brandEl.classList.remove('truncate', 'max-w-[80px]', 'max-w-[100px]');
+      brandWrap.appendChild(brandEl);
+    } else {
+      brandWrap.innerHTML = '<span style="font-weight:800;font-size:17px;letter-spacing:-0.02em;">WatchBirding</span>';
+    }
+
+    const utilsWrap = document.createElement('div');
+    utilsWrap.className = 'wb-header-utils';
+
+    // Menu Audio compatto (Versi, SFX, Voce)
+    if (sfxBtn && voceBtn) {
+      const audioWrap = document.createElement('div');
+      audioWrap.className = 'wb-audio-menu-wrap';
+
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'wb-audio-trigger';
+      trigger.title = 'Opzioni Audio';
+      trigger.innerHTML = '🔊';
+
+      const popover = document.createElement('div');
+      popover.className = 'wb-audio-popover';
+
+      const addAudioRow = (labelText, existingBtn) => {
+        if (!existingBtn) return;
+        const row = document.createElement('div');
+        row.className = 'wb-audio-row';
+        const lbl = document.createElement('span');
+        lbl.textContent = labelText;
+        row.appendChild(lbl);
+        row.appendChild(existingBtn);
+        popover.appendChild(row);
+      };
+      addAudioRow('Versi', versiBtn);
+      addAudioRow('Suoni (SFX)', sfxBtn);
+      addAudioRow('Voce Dex', voceBtn);
+
+      audioWrap.appendChild(trigger);
+      audioWrap.appendChild(popover);
+      utilsWrap.appendChild(audioWrap);
+
+      trigger.onclick = (e) => {
+        e.stopPropagation();
+        playMenuTick();
+        popover.classList.toggle('open');
+      };
+      document.addEventListener('click', (e) => {
+        if (!audioWrap.contains(e.target)) popover.classList.remove('open');
+      });
+    }
+
+    if (ebirdBtn) utilsWrap.appendChild(ebirdBtn);
+    if (themeBtn && themeBtn !== ebirdBtn && themeBtn !== voceBtn) utilsWrap.appendChild(themeBtn);
+
+    topRow.appendChild(brandWrap);
+    topRow.appendChild(utilsWrap);
+
+    // Nasconde i vecchi contenitori residui nell'header
+    Array.from(header.children).forEach(ch => { ch.style.display = 'none'; });
+
+    // Crea riga 2 (Barra scorrevole completa)
+    const navBar = document.createElement('nav');
+    navBar.className = 'wb-nav-scroll';
+    const tabs = [
+      { id: 'sonar',   label: 'Sonar' },
+      { id: 'birddex', label: 'BirdDex' },
+      { id: 'radar',   label: 'Radar' },
+      { id: 'scanner', label: 'Scanner' },
+      { id: 'radio',   label: 'Radio' },
+      { id: 'mappa',   label: 'Mappa' }
+    ];
+
+    const mainEl = document.querySelector('main');
+    const extraViews = {
+      radar: document.getElementById('wbViewRadar'),
+      radio: document.getElementById('wbViewRadio'),
+      mappa: document.getElementById('wbViewMappa')
+    };
+
+    function updateHeaderHeightVar() {
+      const h = Math.round(header.getBoundingClientRect().height);
+      if (h > 40) document.documentElement.style.setProperty('--wb-header-h', h + 'px');
+    }
+
+    function closeScannerIfOpen() {
+      const modal = document.getElementById('wbScanModal');
+      const closeBtn = document.getElementById('wbScanCloseBtn');
+      if (modal && modal.classList.contains('open') && closeBtn) closeBtn.click();
+    }
+
+    function setActiveTab(tabId) {
+      playMenuTick();
+      updateHeaderHeightVar();
+
+      navBar.querySelectorAll('.wb-nav-tab').forEach(btn => {
+        const active = btn.dataset.tab === tabId;
+        btn.classList.toggle('is-active', active);
+        if (active) btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      });
+
+      if (tabId === 'scanner') {
+        Object.values(extraViews).forEach(v => v && v.classList.remove('active'));
+        const fab = document.getElementById('wbScanFab');
+        if (fab) fab.click();
+        return;
+      }
+
+      closeScannerIfOpen();
+      Object.values(extraViews).forEach(v => v && v.classList.remove('active'));
+
+      if (tabId === 'sonar') {
+        if (mainEl) mainEl.style.display = '';
+        if (origLiveBtn) origLiveBtn.click();
+      } else if (tabId === 'birddex') {
+        if (mainEl) mainEl.style.display = '';
+        if (origDexBtn) origDexBtn.click();
+      } else if (extraViews[tabId]) {
+        if (mainEl) mainEl.style.display = 'none';
+        extraViews[tabId].classList.add('active');
+      }
+    }
+
+    tabs.forEach((t, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wb-nav-tab' + (idx === 0 ? ' is-active' : '');
+      btn.dataset.tab = t.id;
+      btn.textContent = t.label;
+      btn.onclick = () => setActiveTab(t.id);
+      navBar.appendChild(btn);
+    });
+
+    header.appendChild(topRow);
+    header.appendChild(navBar);
+    updateHeaderHeightVar();
+    window.addEventListener('resize', updateHeaderHeightVar);
   }
 
-  // 1. Crea la nuova barra a scorrimento al posto del vecchio contenitore Live/BirdDex
-  const origTabGroup = origLiveBtn.parentElement;
-  origTabGroup.style.display = 'none';
+  /* =========================================================
+     2. BIRDGEAR RADIO (FIX LAZZATE + OSM VELOCE + SYNTH WAVE)
+     ========================================================= */
+  const AUDIO_DIR = './audio/radio/';
+  const TRANSITION_SFX = AUDIO_DIR + 'transizione.mp3';
+  const HOME_LAT = 45.673;
+  const HOME_LON = 9.082;
+  const HOME_RADIUS_M = 1200; // Raggio di sicurezza + controllo esatto del nome comune "Lazzate"
+  const RESCAN_INTERVAL_MS = 45000;
+  const MIN_MOVE_METERS = 120;
 
-  const navBar = document.createElement('nav');
-  navBar.className = 'wb-nav-scroll';
-  navBar.setAttribute('aria-label', 'Navigazione principale');
-
-  const tabs = [
-    { id: 'sonar',   label: 'Sonar' },
-    { id: 'birddex', label: 'BirdDex' },
-    { id: 'radar',   label: 'Radar' },
-    { id: 'scanner', label: 'Scanner' },
-    { id: 'radio',   label: 'Radio' },
-    { id: 'mappa',   label: 'Mappa' }
-  ];
-
-  const mainEl = document.querySelector('main');
-  const extraViews = {
-    radar: document.getElementById('wbViewRadar'),
-    radio: document.getElementById('wbViewRadio'),
-    mappa: document.getElementById('wbViewMappa')
+  const ZONES = {
+    casa:            { label: 'Paese Natale',         file: 'casa.mp3' },
+    oasi:            { label: 'Oasi / Riserva',       file: 'oasi.mp3' },
+    palude:          { label: 'Palude / Canneto',     file: 'palude.mp3' },
+    lago:            { label: 'Lago / Stagno',        file: 'lago.mp3' },
+    fiume:           { label: 'Fiume / Torrente',     file: 'fiume.mp3' },
+    mare:            { label: 'Mare / Costa',         file: 'mare.mp3' },
+    montagna:        { label: 'Montagna / Vetta',     file: 'montagna.mp3' },
+    bosco:           { label: 'Bosco / Foresta',      file: 'bosco.mp3' },
+    parco:           { label: 'Parco Urbano',         file: 'parco.mp3' },
+    storico:         { label: 'Luogo Storico',        file: 'storico.mp3' },
+    stazione:        { label: 'Stazione / Porto',     file: 'stazione.mp3' },
+    negozio:         { label: 'Centro / Mercato',     file: 'negozio.mp3' },
+    campagna:        { label: 'Campagna / Brughiera', file: 'campagna.mp3' },
+    citta:           { label: 'Grande Città',         file: 'citta.mp3' },
+    paese:           { label: 'Paese / Borgo',        file: 'paese.mp3' },
+    percorso_giorno: { label: 'Percorso (Giorno)',    file: 'percorso_giorno.mp3' },
+    percorso_notte:  { label: 'Percorso (Notte)',     file: 'percorso_notte.mp3' }
   };
 
-  // Sposta i controlli di BirdGear Radio dentro la nuova scheda Radio
-  const radioMount = document.getElementById('wbRadioMount');
-  const radioToggle = document.getElementById('bgRadioToggle');
-  const radioInfo = document.getElementById('bgRadioInfo');
-  const radioRefresh = document.getElementById('bgRadioRefresh');
-  if (radioMount && radioToggle && radioInfo) {
-    const row = document.createElement('div');
-    row.style.cssText = 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;';
-    radioToggle.style.padding = '8px 16px';
-    radioToggle.style.fontSize = '13px';
-    radioToggle.style.border = '1px solid rgba(24,24,23,0.18)';
-    if (radioRefresh) {
-      radioRefresh.style.color = 'inherit';
-      radioRefresh.style.borderColor = 'rgba(24,24,23,0.25)';
-      radioRefresh.style.width = '34px';
-      radioRefresh.style.height = '34px';
+  const powerBtn = document.getElementById('wbRadioPowerBtn');
+  const rescanBtn = document.getElementById('wbRadioRescanBtn');
+  const liveBadge = document.getElementById('wbRadioLiveBadge');
+  const zoneTitle = document.getElementById('wbRadioZoneTitle');
+  const trackName = document.getElementById('wbRadioTrackName');
+  const radioHint = document.getElementById('wbRadioHint');
+  const canvas = document.getElementById('wbRadioCanvas');
+  const ctx = canvas ? canvas.getContext('2d') : null;
+
+  let currentVolume = 0.55;
+  const bgm = new Audio();
+  bgm.loop = true;
+  bgm.volume = currentVolume;
+
+  const sfx = new Audio(TRANSITION_SFX);
+  sfx.preload = 'auto';
+  sfx.volume = 0.8;
+
+  // Web Audio API per onda sonora reale
+  let audioCtx = null;
+  let analyser = null;
+  let dataArray = null;
+  function initAudioAnalyser() {
+    if (audioCtx) {
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return;
     }
-    row.appendChild(radioToggle);
-    if (radioRefresh) row.appendChild(radioRefresh);
-    radioMount.appendChild(radioInfo);
-    radioMount.appendChild(row);
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 128;
+      const src = audioCtx.createMediaElementSource(bgm);
+      src.connect(analyser);
+      analyser.connect(audioCtx.destination);
+      dataArray = new Uint8Array(analyser.frequencyBinCount);
+    } catch (_) {
+      analyser = null;
+    }
   }
 
-  function setActiveTab(tabId) {
-    playMenuTick();
+  // Loop grafico onda sintetizzatore
+  let wavePhase = 0;
+  function drawWave() {
+    requestAnimationFrame(drawWave);
+    if (!ctx || !canvas) return;
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
 
-    // Se tocca "Scanner", apre subito il modulo fotografico senza perdere la vista sotto
-    if (tabId === 'scanner') {
-      const fab = document.getElementById('wbScanFab');
-      if (fab) fab.click();
+    // Linea centrale sottile
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, h / 2);
+    ctx.lineTo(w, h / 2);
+    ctx.stroke();
+
+    const isPlaying = isRadioOn && !bgm.paused;
+    ctx.strokeStyle = isPlaying ? '#4ade80' : 'rgba(245,245,242,0.35)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+
+    if (isPlaying && analyser && dataArray) {
+      analyser.getByteTimeDomainData(dataArray);
+      const slice = w / dataArray.length;
+      for (let i = 0; i < dataArray.length; i++) {
+        const v = (dataArray[i] - 128) / 128;
+        const y = h / 2 + v * (h * 0.42) * Math.max(0.25, currentVolume);
+        if (i === 0) ctx.moveTo(0, y);
+        else ctx.lineTo(i * slice, y);
+      }
+    } else {
+      wavePhase += isPlaying ? 0.08 : 0.02;
+      const amp = isPlaying ? (18 + 26 * currentVolume) : 4;
+      for (let x = 0; x <= w; x += 4) {
+        const norm = x / w;
+        const env = Math.sin(norm * Math.PI);
+        const y = h / 2 + Math.sin(norm * 14 + wavePhase) * amp * env;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+    }
+    ctx.stroke();
+  }
+  drawWave();
+
+  // Rotella Volume Interattiva (Touch + Mouse)
+  const knobRing = document.getElementById('wbKnobRing');
+  const knobPointer = document.getElementById('wbKnobPointer');
+  const knobVal = document.getElementById('wbKnobVal');
+
+  function applyVolume(vol) {
+    currentVolume = Math.max(0, Math.min(1, vol));
+    bgm.volume = currentVolume;
+    const pct = Math.round(currentVolume * 100);
+    if (knobVal) knobVal.textContent = pct + '%';
+    const deg = currentVolume * 270; // Arco da 0° a 270°
+    if (knobRing) knobRing.style.setProperty('--vol-deg', deg + 'deg');
+    if (knobPointer) knobPointer.style.setProperty('--knob-rot', (-135 + deg) + 'deg');
+  }
+  applyVolume(currentVolume);
+
+  if (knobRing) {
+    let dragging = false;
+    const updateFromPointer = (clientX, clientY) => {
+      const rect = knobRing.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let angle = Math.atan2(clientY - cy, clientX - cx) * (180 / Math.PI) + 90;
+      if (angle < 0) angle += 360;
+      // Mappa l'arco 225° -> 360° -> 135° in 0..1
+      let norm = angle >= 225 ? angle - 225 : angle + 135;
+      if (norm > 270) norm = norm > 315 ? 0 : 270;
+      applyVolume(norm / 270);
+    };
+    knobRing.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      knobRing.setPointerCapture(e.pointerId);
+      updateFromPointer(e.clientX, e.clientY);
+    });
+    knobRing.addEventListener('pointermove', (e) => {
+      if (dragging) updateFromPointer(e.clientX, e.clientY);
+    });
+    knobRing.addEventListener('pointerup', () => { dragging = false; });
+    knobRing.addEventListener('pointercancel', () => { dragging = false; });
+  }
+
+  let isRadioOn = false;
+  let currentZoneKey = null;
+  let lastLat = null;
+  let lastLon = null;
+  let scanTimer = null;
+  let isScanning = false;
+
+  function distanceMeters(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const toRad = d => (d * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  async function fetchWithTimeout(url, opts = {}, ms = 5000) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), ms);
+    try {
+      return await fetch(url, { ...opts, signal: ctrl.signal });
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
+  async function switchZone(newKey, placeName = '') {
+    const z = ZONES[newKey] || ZONES.percorso_giorno;
+    const isChange = currentZoneKey !== null && currentZoneKey !== newKey;
+    currentZoneKey = newKey;
+
+    if (zoneTitle) zoneTitle.textContent = placeName ? `${z.label} · ${placeName}` : z.label;
+    if (trackName) trackName.textContent = `♪ ${z.file}`;
+
+    if (isChange && !bgm.paused) {
+      bgm.pause();
+      try {
+        sfx.currentTime = 0;
+        await sfx.play();
+        await new Promise(r => setTimeout(r, 850));
+      } catch (_) {}
+    }
+
+    if (!isRadioOn) return;
+
+    bgm.src = AUDIO_DIR + z.file;
+    bgm.volume = currentVolume;
+    bgm.onerror = () => {
+      if (trackName) trackName.textContent = `Manca: ${z.file}`;
+    };
+
+    try {
+      await bgm.play();
+      if (liveBadge) { liveBadge.textContent = 'ON AIR'; liveBadge.classList.add('live'); }
+    } catch (_) {
+      if (trackName) trackName.textContent = `Carica: audio/radio/${z.file}`;
+    }
+  }
+
+  function pickZoneFromOsmElements(elements, nominatimData) {
+    const has = (fn) => elements.some(el => el.tags && fn(el.tags));
+    if (has(t => t.leisure === 'nature_reserve' || t.boundary === 'protected_area')) return 'oasi';
+    if (has(t => t.natural === 'wetland' || Boolean(t.wetland))) return 'palude';
+    if (has(t => t.natural === 'water' || ['lake', 'pond', 'reservoir'].includes(t.water))) return 'lago';
+    if (has(t => ['river', 'stream', 'canal'].includes(t.waterway))) return 'fiume';
+    if (has(t => ['coastline', 'beach', 'bay'].includes(t.natural))) return 'mare';
+    if (has(t => ['peak', 'cliff', 'glacier', 'ridge', 'bare_rock'].includes(t.natural) || t.mountain_pass === 'yes')) return 'montagna';
+    if (has(t => t.natural === 'wood' || t.landuse === 'forest')) return 'bosco';
+    if (has(t => ['park', 'garden'].includes(t.leisure))) return 'parco';
+    if (has(t => ['castle', 'ruins', 'monument'].includes(t.historic) || t.tourism === 'museum')) return 'storico';
+    if (has(t => t.railway === 'station' || t.amenity === 'ferry_terminal')) return 'stazione';
+    if (has(t => ['mall', 'supermarket'].includes(t.shop))) return 'negozio';
+    if (has(t => ['farmland', 'meadow', 'vineyard', 'orchard'].includes(t.landuse) || ['heath', 'grassland'].includes(t.natural))) return 'campagna';
+
+    const addr = nominatimData?.address || {};
+    if (has(t => ['commercial', 'retail'].includes(t.landuse)) || addr.city) return 'citta';
+    if (has(t => t.landuse === 'residential') || addr.town || addr.village) return 'paese';
+
+    const hour = new Date().getHours();
+    return (hour >= 20 || hour < 6) ? 'percorso_notte' : 'percorso_giorno';
+  }
+
+  async function scanLocation(force = false) {
+    if (!isRadioOn || isScanning) return;
+    if (!('geolocation' in navigator)) {
+      if (zoneTitle) zoneTitle.textContent = 'GPS non supportato';
       return;
     }
 
-    navBar.querySelectorAll('.wb-nav-tab').forEach(btn => {
-      const active = btn.dataset.tab === tabId;
-      btn.classList.toggle('is-active', active);
-      if (active) btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-    });
+    isScanning = true;
+    if (trackName) trackName.textContent = 'Scansione GPS...';
 
-    // Nasconde tutte le viste extra
-    Object.values(extraViews).forEach(v => v && v.classList.remove('active'));
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      try {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
 
-    if (tabId === 'sonar') {
-      if (mainEl) mainEl.style.display = '';
-      origLiveBtn.click();
-    } else if (tabId === 'birddex') {
-      if (mainEl) mainEl.style.display = '';
-      origDexBtn.click();
-    } else if (extraViews[tabId]) {
-      if (mainEl) mainEl.style.display = 'none';
-      extraViews[tabId].classList.add('active');
-    }
+        if (!force && lastLat !== null && distanceMeters(lastLat, lastLon, lat, lon) < MIN_MOVE_METERS) {
+          const z = ZONES[currentZoneKey];
+          if (z && trackName) trackName.textContent = `♪ ${z.file}`;
+          isScanning = false;
+          return;
+        }
+        lastLat = lat;
+        lastLon = lon;
+
+        // 1. Controllo istantaneo coordinate Lazzate (zero attese di rete)
+        if (distanceMeters(lat, lon, HOME_LAT, HOME_LON) <= HOME_RADIUS_M) {
+          await switchZone('casa', 'Lazzate');
+          isScanning = false;
+          return;
+        }
+
+        // 2. Nominatim rapido (~300ms): riconosce il confine amministrativo esatto del comune
+        if (trackName) trackName.textContent = 'Rilevamento comune...';
+        const nomRes = await fetchWithTimeout(
+          `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=14`,
+          {},
+          4500
+        ).then(r => r.ok ? r.json() : null).catch(() => null);
+
+        const addr = nomRes?.address || {};
+        const placeName = addr.village || addr.town || addr.city || addr.municipality || addr.suburb || '';
+        const allAddrText = Object.values(addr).join(' ').toLowerCase();
+
+        // Se il comune è Lazzate (anche oltre i 1200m dal centro), attiva subito casa.mp3
+        if (allAddrText.includes('lazzate')) {
+          await switchZone('casa', 'Lazzate');
+          isScanning = false;
+          return;
+        }
+
+        // 3. Query Overpass compatta e veloce (timeout 5s + mirror di riserva)
+        if (trackName) trackName.textContent = 'Analisi bioma...';
+        const ovQuery = `[out:json][timeout:5];nwr(around:200,${lat},${lon})[~"^(natural|waterway|landuse|leisure|historic|railway|shop)$"~"."];out tags 25;`;
+        let elements = [];
+        for (const ep of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
+          try {
+            const r = await fetchWithTimeout(ep, { method: 'POST', body: 'data=' + encodeURIComponent(ovQuery) }, 5000);
+            if (r.ok) {
+              const j = await r.json();
+              elements = j.elements || [];
+              break;
+            }
+          } catch (_) {}
+        }
+
+        const zoneKey = pickZoneFromOsmElements(elements, nomRes);
+        if (zoneKey !== currentZoneKey) {
+          await switchZone(zoneKey, placeName);
+        } else {
+          const z = ZONES[currentZoneKey];
+          if (z && trackName) trackName.textContent = `♪ ${z.file}`;
+        }
+      } catch (_) {
+        if (trackName) trackName.textContent = 'Rete lenta, riprovo tra 45s';
+      } finally {
+        isScanning = false;
+      }
+    }, (err) => {
+      if (zoneTitle) zoneTitle.textContent = 'GPS non attivo';
+      if (trackName) trackName.textContent = `Codice ${err.code}`;
+      isScanning = false;
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 });
   }
 
-  tabs.forEach((t, idx) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'wb-nav-tab' + (idx === 0 ? ' is-active' : '');
-    btn.dataset.tab = t.id;
-    btn.textContent = t.label;
-    btn.onclick = () => setActiveTab(t.id);
-    navBar.appendChild(btn);
-  });
-
-  origTabGroup.parentElement.insertBefore(navBar, origTabGroup);
-
-  // 2. Raggruppa i 3 pulsanti audio (Versi, SFX, Voce) in un unico menu a tendina
-  const sfxBtn = allHeaderBtns.find(b => /^sfx$/i.test(b.textContent.trim()));
-  const voceBtn = allHeaderBtns.find(b => /^voce$/i.test(b.textContent.trim()));
-  // Il bottone Versi è quello con l'icona volume subito prima di SFX
-  const versiBtn = sfxBtn ? sfxBtn.previousElementSibling : null;
-
-  if (sfxBtn && voceBtn) {
-    const audioWrap = document.createElement('div');
-    audioWrap.className = 'wb-audio-menu-wrap';
-
-    const trigger = document.createElement('button');
-    trigger.type = 'button';
-    trigger.className = 'wb-audio-trigger';
-    trigger.title = 'Opzioni Audio';
-    trigger.innerHTML = '🔊';
-
-    const popover = document.createElement('div');
-    popover.className = 'wb-audio-popover';
-
-    function addAudioRow(labelText, existingBtn) {
-      if (!existingBtn) return;
-      const row = document.createElement('div');
-      row.className = 'wb-audio-row';
-      const lbl = document.createElement('span');
-      lbl.textContent = labelText;
-      row.appendChild(lbl);
-      row.appendChild(existingBtn); // Sposta il bottone reale preservando la sua logica!
-      popover.appendChild(row);
-    }
-
-    sfxBtn.parentElement.insertBefore(audioWrap, versiBtn || sfxBtn);
-    addAudioRow('Versi', versiBtn);
-    addAudioRow('Suoni (SFX)', sfxBtn);
-    addAudioRow('Voce Dex', voceBtn);
-
-    audioWrap.appendChild(trigger);
-    audioWrap.appendChild(popover);
-
-    trigger.onclick = (e) => {
-      e.stopPropagation();
-      playMenuTick();
-      popover.classList.toggle('open');
+  if (powerBtn) {
+    powerBtn.onclick = () => {
+      isRadioOn = !isRadioOn;
+      if (isRadioOn) {
+        initAudioAnalyser();
+        powerBtn.textContent = '■ Spegni Radio';
+        powerBtn.classList.add('active');
+        if (liveBadge) { liveBadge.textContent = 'SCAN'; liveBadge.classList.add('live'); }
+        scanLocation(true);
+        scanTimer = setInterval(() => scanLocation(false), RESCAN_INTERVAL_MS);
+      } else {
+        powerBtn.textContent = '♪ Accendi Radio';
+        powerBtn.classList.remove('active');
+        if (liveBadge) { liveBadge.textContent = 'STANDBY'; liveBadge.classList.remove('live'); }
+        clearInterval(scanTimer);
+        scanTimer = null;
+        bgm.pause();
+        currentZoneKey = null;
+        lastLat = null;
+        lastLon = null;
+        if (zoneTitle) zoneTitle.textContent = 'Radio in pausa';
+        if (trackName) trackName.textContent = '---';
+      }
     };
-    document.addEventListener('click', (e) => {
-      if (!audioWrap.contains(e.target)) popover.classList.remove('open');
-    });
   }
+  if (rescanBtn) rescanBtn.onclick = () => { if (isRadioOn) scanLocation(true); };
 })();
 </script>
 </body>
