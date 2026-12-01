@@ -6688,6 +6688,39 @@ async function scanRadar() {
     color: #181817;
     border-color: #181817;
   }
+  /* Pin Aufugo (specie fuori BirdDex con cerchio rosso e asterisco) */
+  .wb-aufugo-pin {
+    position: relative;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2px solid #181817;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 800;
+    color: #181817;
+  }
+  .wb-aufugo-badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #dc2626;
+    color: #ffffff;
+    border: 1.5px solid #ffffff;
+    font-size: 12px;
+    font-weight: 900;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
 </style>
 
 <section id="wbViewMappa" class="wb-extra-view">
@@ -6739,8 +6772,12 @@ async function scanRadar() {
       </div>
     </div>
 
-    <!-- Controlli: AVVISTAMENTI -->
+   <!-- Controlli: AVVISTAMENTI -->
     <div id="wbMapCtrlAvv" class="wb-map-controls" style="display:none;">
+      <div class="wb-map-row">
+        <input id="wbAvvLocInput" type="text" class="wb-map-input" placeholder="Sposta zona (es. Palude Brabbia, Novate Mezzola)..." autocomplete="off" />
+        <button type="button" id="wbAvvLocBtn" class="wb-map-pill active">Vai</button>
+      </div>
       <div class="wb-map-row" style="justify-content:space-between;">
         <div class="wb-map-row">
           <button type="button" class="wb-map-pill" data-dist="15">15 km</button>
@@ -6814,20 +6851,86 @@ async function scanRadar() {
     return [];
   }
 
+ // Dizionario bidirezionale sinonimi tassonomici (eBird/Clements <-> IOC/Europa)
+  const TAXON_SYNONYM_PAIRS = [
+    ['emberiza schoeniclus', 'schoeniclus schoeniclus'],   // Migliarino di palude
+    ['botaurus minutus', 'ixobrychus minutus'],            // Tarabusino
+    ['ardea ibis', 'bubulcus ibis'],                       // Airone guardabuoi
+    ['troglodytes troglodytes', 'nannus troglodytes'],     // Scricciolo
+    ['ardea alba', 'casmerodius albus'],                   // Airone bianco maggiore
+    ['spatula clypeata', 'anas clypeata'],                 // Mestolone
+    ['spatula querquedula', 'anas querquedula'],           // Marzaiola
+    ['mareca penelope', 'anas penelope'],                  // Fischione
+    ['mareca strepera', 'anas strepera'],                  // Canapiglia
+    ['microcarbo pygmaeus', 'phalacrocorax pygmaeus'],     // Marangone minore
+    ['chroicocephalus ridibundus', 'larus ridibundus'],    // Gabbiano comune
+    ['ichthyaetus melanocephalus', 'larus melanocephalus'],// Gabbiano corallino
+    ['hydrocoloeus minutus', 'larus minutus'],             // Gabbianello
+    ['chloris chloris', 'carduelis chloris'],              // Verdone
+    ['spinus spinus', 'carduelis spinus'],                 // Lucherino
+    ['linaria cannabina', 'carduelis cannabina'],          // Fanello
+    ['acanthis flammea', 'carduelis flammea'],             // Organetto
+    ['curruca melanocephala', 'sylvia melanocephala'],     // Occhiocotto
+    ['curruca communis', 'sylvia communis'],               // Sterpazzola
+    ['curruca curruca', 'sylvia curruca'],                 // Bigiarella
+    ['curruca cantillans', 'sylvia cantillans'],           // Sterpazzolina
+    ['curruca nisoria', 'sylvia nisoria'],                 // Bigia padovana
+    ['curruca hortensis', 'sylvia hortensis'],             // Bigia grossa
+    ['astur gentilis', 'accipiter gentilis'],              // Astore
+    ['dryobates minor', 'dendrocopos minor'],              // Picchio rosso minore
+    ['leiopicus medius', 'dendrocopos medius'],            // Picchio rosso mezzano
+    ['cyanistes caeruleus', 'parus caeruleus'],            // Cinciarella
+    ['periparus ater', 'parus ater'],                      // Cincia mora
+    ['poecile palustris', 'parus palustris'],              // Cincia bigia
+    ['poecile montanus', 'parus montanus'],                // Cincia alpestre
+    ['lophophanes cristatus', 'parus cristatus'],          // Cincia dal ciuffo
+    ['coloeus monedula', 'corvus monedula'],               // Taccola
+    ['corvus cornix', 'corvus corone'],                    // Cornacchia grigia
+    ['calidris pugnax', 'philomachus pugnax'],             // Combattente
+    ['zapornia parva', 'porzana parva'],                   // Schiribilla
+    ['zapornia pusilla', 'porzana pusilla'],               // Schiribilla grigiata
+    ['delichon urbicum', 'delichon urbica'],               // Balestruccio
+    ['cecropis daurica', 'hirundo daurica'],               // Rondine rossiccia
+    ['ptyonoprogne rupestris', 'hirundo rupestris'],       // Rondine montana
+    ['regulus ignicapilla', 'regulus ignicapillus'],       // Fiorrancino
+    ['saxicola rubicola', 'saxicola torquatus'],           // Saltimpalo
+    ['thalasseus sandvicensis', 'sterna sandvicensis'],    // Beccapesci
+    ['sternula albifrons', 'sterna albifrons'],            // Fraticello
+    ['clanga pomarina', 'aquila pomarina'],                // Aquila anatraia minore
+    ['clanga clanga', 'aquila clanga'],                    // Aquila anatraia maggiore
+    ['lyrurus tetrix', 'tetrao tetrix']                    // Fagiano di monte
+  ];
+
+  const TAXON_SYNONYMS = new Map();
+  TAXON_SYNONYM_PAIRS.forEach(([a, b]) => {
+    TAXON_SYNONYMS.set(a, b);
+    TAXON_SYNONYMS.set(b, a);
+  });
+
   function findSpeciesBySci(sci) {
     const clean = (sci || '').toLowerCase().trim().split(/\s+/).slice(0, 2).join(' ');
-    if (typeof DEX_BY_SCI !== 'undefined' && DEX_BY_SCI.has(clean)) return DEX_BY_SCI.get(clean);
-    return getPool().find(s => (s.sci || '').toLowerCase().trim() === clean) || null;
+    const candidates = [clean];
+    if (TAXON_SYNONYMS.has(clean)) candidates.push(TAXON_SYNONYMS.get(clean));
+
+    const pool = getPool();
+    for (const c of candidates) {
+      if (typeof DEX_BY_SCI !== 'undefined' && DEX_BY_SCI.has(c)) return DEX_BY_SCI.get(c);
+      const found = pool.find(s => (s.sci || '').toLowerCase().trim() === c);
+      if (found) return found;
+    }
+    return null;
   }
 
-function createStickerIcon(sp) {
+  function createStickerIcon(sp, fallbackName = '') {
     if (sp && typeof buildStickerImgHTML === 'function') {
       const html = `<div class="wb-sticker-pin">${buildStickerImgHTML(sp, '', '')}</div>`;
       return L.divIcon({ html, className: '', iconSize: [52, 52], iconAnchor: [26, 26], popupAnchor: [0, -24] });
     }
-    return L.divIcon({ html: '<div class="wb-dot-pin"></div>', className: '', iconSize: [14, 14], iconAnchor: [7, 7] });
+    // Specie fuori BirdDex (aufugo / esotico) -> pin con cerchio rosso e asterisco *
+    const initials = (fallbackName || '?').trim().slice(0, 2).toUpperCase();
+    const html = `<div class="wb-aufugo-pin">${initials}<span class="wb-aufugo-badge">*</span></div>`;
+    return L.divIcon({ html, className: '', iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -18] });
   }
-
   function buildPopupHtml(sp, title, loc, date, count) {
     const openBtn = sp && sp.code
       ? `<button type="button" onclick="window.openStickerSheet && openStickerSheet('${sp.code}','dex')" style="margin-top:6px;padding:5px 10px;border-radius:999px;border:none;background:#181817;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">Apri nel BirdDex</button>`
@@ -7110,7 +7213,7 @@ function createStickerIcon(sp) {
       };
     });
   }
-  
+
   /* === 3. MODALITA' AVVISTAMENTI (ULTIMA SETTIMANA INTORNO A TE) === */
   async function runRecentSightings() {
     if (!markersLayer) return;
@@ -7153,6 +7256,42 @@ function createStickerIcon(sp) {
     };
   });
   if (avvRefreshBtn) avvRefreshBtn.onclick = runRecentSightings;
+  const avvLocInput = document.getElementById('wbAvvLocInput');
+  const avvLocBtn = document.getElementById('wbAvvLocBtn');
+
+  async function moveSightingsLocation() {
+    const q = (avvLocInput?.value || '').trim();
+    if (!q) return;
+    statusEl.textContent = `Cerco località "${q}"...`;
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!data.length) {
+        statusEl.textContent = `Località "${q}" non trovata.`;
+        return;
+      }
+      userPos = { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon) };
+      if (map) {
+        if (userMarker) map.removeLayer(userMarker);
+        userMarker = L.marker([userPos.lat, userPos.lon], {
+          icon: L.divIcon({ html: '<div class="wb-user-pin"></div>', className: '', iconSize: [16, 16], iconAnchor: [8, 8] })
+        }).addTo(map).bindPopup(data[0].display_name.split(',')[0]);
+        map.setView([userPos.lat, userPos.lon], 11);
+      }
+      runRecentSightings();
+    } catch (err) {
+      statusEl.textContent = `Errore ricerca località: ${err.message}`;
+    }
+  }
+
+  if (avvLocBtn) avvLocBtn.onclick = moveSightingsLocation;
+  if (avvLocInput) {
+    avvLocInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); moveSightingsLocation(); }
+    });
+  }
 
   /* === CAMBIO SUB-TAB (BOX / RICERCA / AVVISTAMENTI) === */
   mapSection.querySelectorAll('.wb-map-tab').forEach(btn => {
@@ -7410,6 +7549,16 @@ function createStickerIcon(sp) {
   bgm.volume = currentVolume;
 
   const sfx = new Audio(TRANSITION_SFX);
+  const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+  function unlockRadioAudioForIOS() {
+    [bgm, sfx].forEach(a => {
+      if (!a.src) a.src = SILENT_WAV;
+      const p = a.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => { a.pause(); a.currentTime = 0; }).catch(() => {});
+      }
+    });
+  }
   sfx.preload = 'auto';
   sfx.volume = 0.8;
 
@@ -7553,6 +7702,7 @@ function createStickerIcon(sp) {
     if (!isRadioOn) return;
 
     bgm.src = AUDIO_DIR + z.file;
+    bgm.load()
     try { bgm.volume = currentVolume; } catch (_) {}
     bgm.onerror = () => {
       if (trackName) trackName.textContent = `Manca: ${z.file}`;
@@ -7686,6 +7836,7 @@ function createStickerIcon(sp) {
     powerBtn.onclick = () => {
       isRadioOn = !isRadioOn;
       if (isRadioOn) {
+        unlockRadioAudioForIOS();
         powerBtn.textContent = '■ Spegni Radio';
         powerBtn.classList.add('active');
         if (liveBadge) { liveBadge.textContent = 'SCAN'; liveBadge.classList.add('live'); }
