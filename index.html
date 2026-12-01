@@ -7346,17 +7346,26 @@ async function scanRadar() {
      1. VISTE EXTRA + HEADER PULITO
      ========================================================= */
   const mainEl = document.querySelector('main');
-  const extraViews = {
-    radar: document.getElementById('wbViewRadar'),
-    radio: document.getElementById('wbViewRadio'),
-    mappa: document.getElementById('wbViewMappa'),
-    squadra: document.getElementById('wbViewSquadra'),
-    medaglie: document.getElementById('wbViewMedaglie')
+  const EXTRA_VIEW_IDS = {
+    radar: 'wbViewRadar',
+    radio: 'wbViewRadio',
+    mappa: 'wbViewMappa',
+    squadra: 'wbViewSquadra',
+    medaglie: 'wbViewMedaglie'
   };
-  if (mainEl && mainEl.parentNode) {
-    Object.values(extraViews).forEach(v => {
-      if (v) mainEl.parentNode.insertBefore(v, mainEl.nextSibling);
+
+  function getExtraViews() {
+    const views = {};
+    Object.entries(EXTRA_VIEW_IDS).forEach(([k, id]) => {
+      const el = document.getElementById(id);
+      if (el) {
+        if (mainEl && mainEl.parentNode && el.parentNode !== mainEl.parentNode) {
+          mainEl.parentNode.insertBefore(el, mainEl.nextSibling);
+        }
+        views[k] = el;
+      }
     });
+    return views;
   }
 
   const header = document.querySelector('header');
@@ -7467,6 +7476,8 @@ async function scanRadar() {
       playMenuTick();
       updateHeaderHeightVar();
 
+      const extraViews = getExtraViews();
+
       navBar.querySelectorAll('.wb-nav-tab').forEach(btn => {
         const active = btn.dataset.tab === tabId;
         btn.classList.toggle('is-active', active);
@@ -7474,14 +7485,14 @@ async function scanRadar() {
       });
 
       if (tabId === 'scanner') {
-        Object.values(extraViews).forEach(v => v && v.classList.remove('active'));
+        Object.values(extraViews).forEach(v => v.classList.remove('active'));
         const fab = document.getElementById('wbScanFab');
         if (fab) fab.click();
         return;
       }
 
       closeScannerIfOpen();
-      Object.values(extraViews).forEach(v => v && v.classList.remove('active'));
+      Object.values(extraViews).forEach(v => v.classList.remove('active'));
 
       if (tabId === 'sonar') {
         if (mainEl) mainEl.style.display = '';
