@@ -7883,9 +7883,15 @@ async function scanRadar() {
   if (rescanBtn) rescanBtn.onclick = () => { if (isRadioOn) scanLocation(true); };
 })();
 </script>
-<!-- === SEZIONI SQUADRA & MEDAGLIE === -->
+<!-- === SEZIONI SQUADRA, MEDAGLIE & ALBERO EVOLUTIVO (MYA) === -->
 <style>
   #wbViewSquadra, #wbViewMedaglie { max-width: 680px; }
+
+  /* 1. Rimuove l'ombra quadrata tagliata dagli sticker */
+  .wb-squad-sprite img,
+  .wb-sqm-sprite img {
+    filter: none !important;
+  }
 
   /* Griglia 6 cerchi Squadra */
   .wb-squad-grid {
@@ -7912,21 +7918,10 @@ async function scanRadar() {
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: transform 0.15s ease, border-color 0.15s ease;
   }
-  .wb-squad-circle.is-empty {
-    border-style: dashed;
-    opacity: 0.55;
-  }
-  .wb-squad-circle.is-next-empty {
-    border-style: dashed;
-    border-color: #181817;
-    opacity: 0.9;
-  }
-  [data-theme="dark"] .wb-squad-circle {
-    border-color: rgba(255, 255, 255, 0.18);
-    background: rgba(255, 255, 255, 0.04);
-  }
+  .wb-squad-circle.is-empty { border-style: dashed; opacity: 0.55; }
+  .wb-squad-circle.is-next-empty { border-style: dashed; border-color: #181817; opacity: 0.9; }
+  [data-theme="dark"] .wb-squad-circle { border-color: rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.04); }
   [data-theme="dark"] .wb-squad-circle.is-next-empty { border-color: #f5f5f2; }
 
   .wb-squad-num {
@@ -7948,20 +7943,15 @@ async function scanRadar() {
   [data-theme="dark"] .wb-squad-num { background: #f5f5f2; color: #181817; }
 
   .wb-squad-sprite {
-    width: 72px;
-    height: 72px;
+    width: 74px;
+    height: 74px;
     display: flex;
     align-items: center;
     justify-content: center;
     animation: wbProbHop 2.3s ease-in-out infinite;
     animation-delay: var(--hop-delay, 0s);
   }
-  .wb-squad-sprite img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.2));
-  }
+  .wb-squad-sprite img { width: 100%; height: 100%; object-fit: contain; }
   .wb-squad-label {
     font-size: 11px;
     font-weight: 700;
@@ -7972,35 +7962,41 @@ async function scanRadar() {
     white-space: nowrap;
   }
 
-  /* Picker Life List */
+  /* 3. Picker Life List ancorato in alto (niente salto con tastiera, scorre fino alla Z) */
   .wb-squad-picker-bg {
     position: fixed;
     inset: 0;
     z-index: 1240;
     background: rgba(0, 0, 0, 0.55);
     display: none;
-    align-items: flex-end;
+    align-items: flex-start;
     justify-content: center;
+    padding: max(14px, env(safe-area-inset-top)) 12px 14px;
   }
   .wb-squad-picker-bg.open { display: flex; }
   .wb-squad-picker {
     width: 100%;
-    max-width: 560px;
-    max-height: 78dvh;
+    max-width: 540px;
+    height: 78dvh;
     background: var(--bg, #ffffff);
     color: inherit;
-    border-radius: 22px 22px 0 0;
-    padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+    border-radius: 20px;
+    padding: 14px;
     display: flex;
     flex-direction: column;
     gap: 10px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
   }
   [data-theme="dark"] .wb-squad-picker { background: #181817; }
   .wb-squad-picker-list {
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     display: flex;
     flex-direction: column;
     gap: 6px;
+    padding-bottom: 16px;
   }
   .wb-squad-pick-row {
     display: flex;
@@ -8010,11 +8006,12 @@ async function scanRadar() {
     border-radius: 12px;
     border: 1px solid rgba(24, 24, 23, 0.1);
     cursor: pointer;
+    flex-shrink: 0;
   }
   [data-theme="dark"] .wb-squad-pick-row { border-color: rgba(255, 255, 255, 0.12); }
   .wb-squad-pick-row img { width: 38px; height: 38px; object-fit: contain; }
 
-  /* Scheda Fullscreen Membro Squadra */
+  /* 2. Scheda Fullscreen Membro Squadra con cerchio e animazione verso */
   #wbSquadModal {
     position: fixed;
     inset: 0;
@@ -8034,38 +8031,64 @@ async function scanRadar() {
     width: 100%;
     max-width: 540px;
     margin: 0 auto;
-    padding: 0 18px 20px;
+    padding: 0 18px 24px;
     display: flex;
     flex-direction: column;
     gap: 14px;
     flex: 1;
   }
-  .wb-sqm-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
+  .wb-sqm-top { display: flex; align-items: center; justify-content: space-between; }
   .wb-sqm-hero {
     display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
     gap: 6px;
-    padding: 8px 0;
+    padding: 6px 0;
   }
-  .wb-sqm-sprite {
-    width: 136px;
-    height: 136px;
+  .wb-sqm-circle {
+    width: 152px;
+    height: 152px;
+    border-radius: 50%;
+    border: 2px solid rgba(24, 24, 23, 0.16);
+    background: rgba(24, 24, 23, 0.03);
     display: flex;
     align-items: center;
     justify-content: center;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
   }
-  .wb-sqm-sprite img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.22));
+  [data-theme="dark"] .wb-sqm-circle {
+    border-color: rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.04);
   }
+  .wb-sqm-circle.is-singing {
+    border-color: #181817;
+    box-shadow: 0 0 0 6px rgba(24, 24, 23, 0.08);
+  }
+  [data-theme="dark"] .wb-sqm-circle.is-singing {
+    border-color: #f5f5f2;
+    box-shadow: 0 0 0 6px rgba(245, 245, 242, 0.1);
+  }
+  .wb-sqm-sprite {
+    width: 122px;
+    height: 122px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: bottom center;
+  }
+  .wb-sqm-sprite img { width: 100%; height: 100%; object-fit: contain; }
+  @keyframes wbSqmSing {
+    0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+    20% { transform: translateY(-8px) rotate(-5deg) scale(1.04); }
+    40% { transform: translateY(0) rotate(4deg) scale(0.97); }
+    60% { transform: translateY(-6px) rotate(-4deg) scale(1.03); }
+    80% { transform: translateY(0) rotate(2deg) scale(0.99); }
+  }
+  .wb-sqm-circle.is-singing .wb-sqm-sprite {
+    animation: wbSqmSing 0.9s ease-in-out infinite;
+  }
+
   .wb-sqm-info-card {
     border: 1px solid rgba(24, 24, 23, 0.12);
     border-radius: 16px;
@@ -8078,7 +8101,7 @@ async function scanRadar() {
   [data-theme="dark"] .wb-sqm-info-card { border-color: rgba(255, 255, 255, 0.14); }
   #wbSquadMiniMap {
     width: 100%;
-    height: 170px;
+    height: 165px;
     border-radius: 14px;
     overflow: hidden;
     border: 1px solid rgba(24, 24, 23, 0.14);
@@ -8086,11 +8109,40 @@ async function scanRadar() {
   #wbSquadMiniMap .leaflet-tile-pane { filter: grayscale(85%) contrast(95%) brightness(103%); }
   [data-theme="dark"] #wbSquadMiniMap .leaflet-tile-pane { filter: grayscale(100%) invert(92%) contrast(90%); }
 
-  .wb-sqm-actions {
-    display: flex;
-    gap: 10px;
-    margin-top: auto;
+  /* 4. Schemino Evolutivo Squadra + Albero Radiale BirdDex Nazionale */
+  .wb-evo-card {
+    border: 1px solid rgba(24, 24, 23, 0.12);
+    border-radius: 16px;
+    padding: 14px;
+    background: rgba(24, 24, 23, 0.02);
   }
+  [data-theme="dark"] .wb-evo-card {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .wb-evo-title {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.65;
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .wb-evo-fan-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .wb-evo-fan-wrap svg {
+    display: block;
+    margin: 0 auto;
+    max-width: 100%;
+    height: auto;
+  }
+
+  .wb-sqm-actions { display: flex; gap: 10px; margin-top: 6px; }
   .wb-sqm-btn {
     flex: 1;
     padding: 11px 14px;
@@ -8122,12 +8174,12 @@ async function scanRadar() {
       <h2 style="font-size:18px;font-weight:800;margin:0;">La tua Squadra</h2>
       <span id="wbSquadCount" style="font-size:12px;opacity:.65;font-family:monospace;">0 / 6</span>
     </div>
-    <p style="font-size:12px;opacity:.7;margin:4px 0 0;">Scegli fino a 6 specie dalla tua Life List. Tocca un membro per scheda, verso e posizione.</p>
+    <p style="font-size:12px;opacity:.7;margin:4px 0 0;">Scegli fino a 6 specie dalla tua Life List. Tocca un membro per scheda, verso e lignaggio evolutivo.</p>
     <div id="wbSquadGrid" class="wb-squad-grid"></div>
   </div>
 </section>
 
-<!-- Vista MEDAGLIE (vuota per ora) -->
+<!-- Vista MEDAGLIE -->
 <section id="wbViewMedaglie" class="wb-extra-view">
   <div class="wb-card-panel">
     <h2 style="font-size:18px;font-weight:800;margin:0 0 6px;">Medaglie</h2>
@@ -8158,8 +8210,10 @@ async function scanRadar() {
     </div>
 
     <div class="wb-sqm-hero">
-      <div id="wbSqmSprite" class="wb-sqm-sprite"></div>
-      <h2 id="wbSqmName" style="font-size:22px;font-weight:800;margin:0;">---</h2>
+      <div id="wbSqmCircle" class="wb-sqm-circle">
+        <div id="wbSqmSprite" class="wb-sqm-sprite"></div>
+      </div>
+      <h2 id="wbSqmName" style="font-size:22px;font-weight:800;margin:4px 0 0;">---</h2>
       <div id="wbSqmSci" style="font-size:13px;font-style:italic;opacity:.7;">---</div>
       <button id="wbSqmPlayCall" type="button" class="wb-map-pill" style="margin-top:4px;">♪ Riproduci verso (iNaturalist)</button>
     </div>
@@ -8171,6 +8225,16 @@ async function scanRadar() {
 
     <div id="wbSquadMiniMap"></div>
 
+    <!-- Schemino evolutivo del lignaggio (stile Everybird) -->
+    <div class="wb-evo-card">
+      <div class="wb-evo-title">
+        <span>Antichità del lignaggio</span>
+        <span id="wbSqmEvoMya">~55 MYA</span>
+      </div>
+      <div id="wbSqmEvoSvg"></div>
+      <div id="wbSqmEvoDesc" style="font-size:11px;opacity:.75;margin-top:6px;line-height:1.35;"></div>
+    </div>
+
     <div id="wbSqmOrderBar" class="wb-sqm-order-bar"></div>
 
     <div class="wb-sqm-actions">
@@ -8181,7 +8245,253 @@ async function scanRadar() {
 </div>
 
 <script>
-(function initWatchBirdingSquadra() {
+(function initWatchBirdingSquadraAndEvo() {
+  /* =========================================================
+     DATI FILOGENETICI ORDINI ITALIANI (STIME MYA PRUM/TIMETREE)
+     ========================================================= */
+  const ITALIAN_ORDERS = [
+    { key: 'Passeriformes',    label: 'Passeriformi',          mya: 54 },
+    { key: 'Psittaciformes',   label: 'Pappagalli',            mya: 54 },
+    { key: 'Falconiformes',    label: 'Falchi',                mya: 54 },
+    { key: 'Piciformes',       label: 'Picchi',                mya: 50 },
+    { key: 'Coraciiformes',    label: 'Martin pesc. e grucc.', mya: 50 },
+    { key: 'Bucerotiformes',   label: 'Upupe',                 mya: 52 },
+    { key: 'Strigiformes',     label: 'Gufi e civette',        mya: 58 },
+    { key: 'Accipitriformes',  label: 'Aquile e poiane',       mya: 58 },
+    { key: 'Pelecaniformes',   label: 'Aironi e ibis',         mya: 55 },
+    { key: 'Suliformes',       label: 'Cormorani e sule',      mya: 55 },
+    { key: 'Ciconiiformes',    label: 'Cicogne',               mya: 55 },
+    { key: 'Procellariiformes',label: 'Berte e procellarie',   mya: 58 },
+    { key: 'Gaviiformes',      label: 'Strolaghe',             mya: 58 },
+    { key: 'Charadriiformes',  label: 'Limicoli e gabbiani',   mya: 61 },
+    { key: 'Gruiformes',       label: 'Gru e rallidi',         mya: 62 },
+    { key: 'Apodiformes',      label: 'Rondoni',               mya: 56 },
+    { key: 'Caprimulgiformes', label: 'Succiacapre',           mya: 63 },
+    { key: 'Otidiformes',      label: 'Otarde',                mya: 61 },
+    { key: 'Cuculiformes',     label: 'Cuculi',                mya: 61 },
+    { key: 'Columbiformes',    label: 'Piccioni e tortore',    mya: 62 },
+    { key: 'Podicipediformes', label: 'Svassi',                mya: 56 },
+    { key: 'Phoenicopteriformes', label: 'Fenicotteri',        mya: 56 },
+    { key: 'Anseriformes',     label: 'Anatre e oche',         mya: 72 },
+    { key: 'Galliformes',      label: 'Galliformi',            mya: 72 }
+  ];
+
+  const FAM_TO_ORDER = {
+    anatidae: 'Anseriformes', phasianidae: 'Galliformes', odontophoridae: 'Galliformes',
+    phoenicopteridae: 'Phoenicopteriformes', podicipedidae: 'Podicipediformes',
+    columbidae: 'Columbiformes', cuculidae: 'Cuculiformes', otididae: 'Otidiformes',
+    caprimulgidae: 'Caprimulgiformes', apodidae: 'Apodiformes',
+    rallidae: 'Gruiformes', gruidae: 'Gruiformes',
+    charadriidae: 'Charadriiformes', scolopacidae: 'Charadriiformes', laridae: 'Charadriiformes',
+    recurvirostridae: 'Charadriiformes', haematopodidae: 'Charadriiformes', burhinidae: 'Charadriiformes',
+    glareolidae: 'Charadriiformes', stercorariidae: 'Charadriiformes', alcidae: 'Charadriiformes',
+    gaviidae: 'Gaviiformes', procellariidae: 'Procellariiformes', hydrobatidae: 'Procellariiformes',
+    ciconiidae: 'Ciconiiformes', phalacrocoracidae: 'Suliformes', sulidae: 'Suliformes',
+    ardeidae: 'Pelecaniformes', threskiornithidae: 'Pelecaniformes', pelecanidae: 'Pelecaniformes',
+    accipitridae: 'Accipitriformes', pandionidae: 'Accipitriformes',
+    strigidae: 'Strigiformes', tytonidae: 'Strigiformes',
+    upupidae: 'Bucerotiformes', alcedinidae: 'Coraciiformes', meropidae: 'Coraciiformes', coraciidae: 'Coraciiformes',
+    picidae: 'Piciformes', falconidae: 'Falconiformes', psittaculidae: 'Psittaciformes', psittacidae: 'Psittaciformes'
+  };
+
+  function inferOrderForSpecies(sp) {
+    if (!sp) return ITALIAN_ORDERS[0];
+    const ordRaw = String(sp.order || sp.ordine || '').toLowerCase();
+    const byOrd = ITALIAN_ORDERS.find(o => o.key.toLowerCase() === ordRaw);
+    if (byOrd) return byOrd;
+
+    const fam = String(sp.fam || sp.family || sp.famiglia || '').toLowerCase().trim();
+    if (FAM_TO_ORDER[fam]) return ITALIAN_ORDERS.find(o => o.key === FAM_TO_ORDER[fam]);
+
+    const sci = String(sp.sci || '').toLowerCase();
+    if (/^(anas|mareca|spatula|aythya|anser|branta|cygnus|tadorna|mergus|bucephala|netta|oxyura)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Anseriformes');
+    if (/^(phasianus|perdix|alectoris|coturnix|lagopus|lyrurus|tetrao|tetrastes)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Galliformes');
+    if (/^(ardea|botaurus|ixobrychus|nycticorax|egretta|bubulcus|ardeola|plegadis|platalea)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Pelecaniformes');
+    if (/^(phalacrocorax|microcarbo|morus)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Suliformes');
+    if (/^(ciconia)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Ciconiiformes');
+    if (/^(podiceps|tachybaptus)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Podicipediformes');
+    if (/^(phoenicopterus)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Phoenicopteriformes');
+    if (/^(columba|streptopelia)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Columbiformes');
+    if (/^(cuculus|clamator)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Cuculiformes');
+    if (/^(apus|tachymarptis)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Apodiformes');
+    if (/^(caprimulgus)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Caprimulgiformes');
+    if (/^(gallinula|fulica|rallus|porzana|zapornia|crex|grus)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Gruiformes');
+    if (/^(larus|chroicocephalus|ichthyaetus|sterna|thalasseus|chlidonias|vanellus|charadrius|tringa|actitis|calidris|gallinago|scolopax|numenius|limosa|himantopus|recurvirostra|haematopus|burhinus|glareola)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Charadriiformes');
+    if (/^(gavia)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Gaviiformes');
+    if (/^(calonectris|puffinus|hydrobates)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Procellariiformes');
+    if (/^(buteo|accipiter|astur|aquila|clanga|circus|milvus|pernis|circaetus|gyps|gypaetus|neophron|pandion|haliaeetus|hieraaetus)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Accipitriformes');
+    if (/^(falco)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Falconiformes');
+    if (/^(strix|asio|athene|otus|bubo|glaucidium|aegolius|tyto)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Strigiformes');
+    if (/^(upupa)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Bucerotiformes');
+    if (/^(alcedo|merops|coracias)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Coraciiformes');
+    if (/^(picus|dendrocopos|dryobates|dryocopus|leiopicus|jynx)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Piciformes');
+    if (/^(psittacula|myiopsitta)/.test(sci)) return ITALIAN_ORDERS.find(o => o.key === 'Psittaciformes');
+
+    return ITALIAN_ORDERS[0]; // Default: Passeriformi
+  }
+
+  /* =========================================================
+     SCHEMINO EVOLUTIVO COMPATTO (SCHEDA SQUADRA)
+     ========================================================= */
+  function renderSquadEvoMini(sp) {
+    const myaEl = document.getElementById('wbSqmEvoMya');
+    const svgEl = document.getElementById('wbSqmEvoSvg');
+    const descEl = document.getElementById('wbSqmEvoDesc');
+    if (!svgEl) return;
+
+    const ord = inferOrderForSpecies(sp);
+    if (myaEl) myaEl.textContent = `~${ord.mya} MYA`;
+
+    // Scala lineare 80 MYA (sinistra) -> 0 MYA Oggi (destra)
+    const maxMya = 80;
+    const xPos = (m) => 20 + ((maxMya - m) / maxMya) * 280;
+    const xOrd = xPos(ord.mya);
+    const xKpg = xPos(66);
+
+    svgEl.innerHTML = `
+      <svg viewBox="0 0 320 64" width="100%" style="display:block;">
+        <!-- Linea del tempo base -->
+        <line x1="20" y1="34" x2="300" y2="34" stroke="currentColor" stroke-opacity="0.2" stroke-width="2"/>
+        <!-- Estinzione Dinosauri (K-Pg 66 MYA) -->
+        <line x1="${xKpg}" y1="14" x2="${xKpg}" y2="46" stroke="#dc2626" stroke-dasharray="3 3" stroke-width="1.2" opacity="0.7"/>
+        <text x="${xKpg}" y="11" text-anchor="middle" font-size="8" fill="#dc2626" font-family="monospace">66M (K-Pg)</text>
+        <!-- Ramo evolutivo dell'ordine -->
+        <path d="M 20 34 L ${xOrd} 34 Q ${xOrd + 12} 22 ${xOrd + 26} 22 L 300 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="${xOrd}" cy="34" r="4.5" fill="currentColor"/>
+        <circle cx="300" cy="22" r="4" fill="#16a34a"/>
+        <!-- Etichette scala -->
+        <text x="20" y="56" font-size="8.5" fill="currentColor" opacity="0.55" font-family="monospace">80 MYA</text>
+        <text x="${xPos(40)}" y="56" text-anchor="middle" font-size="8.5" fill="currentColor" opacity="0.55" font-family="monospace">40 MYA</text>
+        <text x="300" y="56" text-anchor="end" font-size="8.5" fill="currentColor" opacity="0.55" font-family="monospace">Oggi</text>
+      </svg>
+    `;
+    if (descEl) {
+      descEl.textContent = `Ordine ${ord.label} (${ord.key}): separato dagli altri lignaggi aviari circa ${ord.mya} milioni di anni fa (stima).`;
+    }
+  }
+
+  /* =========================================================
+     ALBERO RADIALE ESTESO PER BIRDDEX NAZIONALE (SOLO ITALIANE)
+     ========================================================= */
+  function buildNationalEvoFanSVG() {
+    const pool = getPool().filter(sp => {
+      // Esclude i "misteriosi" / accidentali
+      const tier = String(sp.tier || sp.status || sp.category || '').toLowerCase();
+      return !/misterios|accident|vagrant|tier/.test(tier) && !sp.isMisterioso && !sp.misterioso;
+    });
+    const seen = new Set(getLifeListEntries().map(e => normSci(e.sci)));
+
+    const stats = ITALIAN_ORDERS.map(o => ({ ...o, total: 0, seen: 0 }));
+    const byKey = new Map(stats.map(s => [s.key, s]));
+
+    pool.forEach(sp => {
+      const ord = inferOrderForSpecies(sp);
+      const bucket = byKey.get(ord.key);
+      if (!bucket) return;
+      bucket.total++;
+      if (seen.has(normSci(sp.sci))) bucket.seen++;
+    });
+
+    const activeOrders = stats.filter(s => s.total > 0);
+    if (!activeOrders.length) return '';
+
+    const cx = 340, cy = 350;
+    const rOuter = 235, rInner = 45, maxMya = 80;
+    const rForMya = (m) => rOuter - ((m / maxMya) * (rOuter - rInner));
+
+    let svg = `<svg viewBox="0 0 680 390" width="100%">`;
+
+    // Archi concentrici 0, 20, 40, 60, 80 MYA
+    [0, 20, 40, 60, 80].forEach(m => {
+      const r = rForMya(m);
+      svg += `<path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="currentColor" stroke-opacity="0.12" stroke-width="1"/>`;
+      svg += `<text x="${cx - r}" y="${cy + 14}" text-anchor="middle" font-size="9" fill="currentColor" opacity="0.5" font-family="monospace">${m}</text>`;
+      if (m > 0) {
+        svg += `<text x="${cx + r}" y="${cy + 14}" text-anchor="middle" font-size="9" fill="currentColor" opacity="0.5" font-family="monospace">${m}</text>`;
+      }
+    });
+    svg += `<text x="${cx}" y="${cy + 30}" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.6" font-family="monospace" letter-spacing="1.2">MILIONI DI ANNI FA (STIME · SPECIE ITALIANE)</text>`;
+
+    // Raggi per ogni ordine italiano (da sinistra 180° a destra 0°)
+    const n = activeOrders.length;
+    let oldestSeen = null;
+
+    activeOrders.forEach((ord, i) => {
+      const angleDeg = 180 - (i / Math.max(1, n - 1)) * 180;
+      const rad = (angleDeg * Math.PI) / 180;
+      const rDiv = rForMya(ord.mya);
+
+      const x0 = cx + Math.cos(rad) * rInner;
+      const y0 = cy - Math.sin(rad) * rInner;
+      const xDiv = cx + Math.cos(rad) * rDiv;
+      const yDiv = cy - Math.sin(rad) * rDiv;
+      const xEnd = cx + Math.cos(rad) * rOuter;
+      const yEnd = cy - Math.sin(rad) * rOuter;
+
+      const hasSeen = ord.seen > 0;
+      if (hasSeen && (!oldestSeen || ord.mya > oldestSeen.mya)) oldestSeen = ord;
+
+      // Ramo dal centro fino al punto di divergenza e poi all'esterno
+      svg += `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${xEnd.toFixed(1)}" y2="${yEnd.toFixed(1)}" stroke="currentColor" stroke-opacity="${hasSeen ? 0.72 : 0.18}" stroke-width="${hasSeen ? 1.8 : 1}"/>`;
+      svg += `<circle cx="${xDiv.toFixed(1)}" cy="${yDiv.toFixed(1)}" r="${hasSeen ? 3.2 : 2}" fill="${hasSeen ? 'currentColor' : 'none'}" stroke="currentColor" stroke-opacity="${hasSeen ? 0.9 : 0.35}" stroke-width="1.2"/>`;
+      svg += `<circle cx="${xEnd.toFixed(1)}" cy="${yEnd.toFixed(1)}" r="2.8" fill="${hasSeen ? '#16a34a' : 'currentColor'}" fill-opacity="${hasSeen ? 1 : 0.25}"/>`;
+
+      // Etichetta ruotata lungo il raggio
+      const rTxt = rOuter + 10;
+      const tx = cx + Math.cos(rad) * rTxt;
+      const ty = cy - Math.sin(rad) * rTxt;
+      const isLeft = angleDeg > 90;
+      const rot = isLeft ? (180 - angleDeg) : -angleDeg;
+      const anchor = isLeft ? 'end' : 'start';
+      const labelTxt = `${ord.seen}/${ord.total} ${ord.label}`;
+
+      svg += `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" transform="rotate(${rot.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)})" font-size="8.8" font-weight="${hasSeen ? 700 : 400}" fill="currentColor" opacity="${hasSeen ? 0.95 : 0.45}" font-family="system-ui, sans-serif">${labelTxt}</text>`;
+    });
+
+    svg += `</svg>`;
+    const oldestTxt = oldestSeen
+      ? `Il lignaggio più antico nella tua lista italiana: ${oldestSeen.label} (~${oldestSeen.mya} milioni di anni fa).`
+      : `Carica il tuo MyEBirdData.csv per evidenziare i lignaggi italiani avvistati.`;
+
+    return `
+      <div class="wb-evo-title">
+        <span>Albero Evolutivo · BirdDex Nazionale</span>
+        <span>${activeOrders.length} ordini · ${pool.length} specie</span>
+      </div>
+      <div class="wb-evo-fan-wrap">${svg}</div>
+      <div style="font-size:11px;opacity:.7;margin-top:8px;text-align:center;font-family:monospace;">${oldestTxt}</div>
+    `;
+  }
+
+  function injectNationalEvoInBirdDex() {
+    const mainEl = document.querySelector('main');
+    if (!mainEl) return;
+    let host = document.getElementById('wbDexEvoNationalCard');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'wbDexEvoNationalCard';
+      host.className = 'wb-evo-card';
+      host.style.margin = '18px auto 28px';
+      host.style.maxWidth = '720px';
+      mainEl.appendChild(host);
+    }
+    // Mostra l'albero solo quando è attiva la vista BirdDex (non in Sonar)
+    const activeTab = document.querySelector('.wb-nav-tab.is-active');
+    const isDex = activeTab && activeTab.dataset.tab === 'birddex';
+    host.style.display = isDex ? 'block' : 'none';
+    if (isDex) host.innerHTML = buildNationalEvoFanSVG();
+  }
+
+  // Aggiorna l'albero nazionale ogni volta che si cambia tab o si apre il BirdDex
+  document.addEventListener('click', (e) => {
+    if (e.target && e.target.closest && e.target.closest('.wb-nav-tab')) {
+      setTimeout(injectNationalEvoInBirdDex, 80);
+    }
+  });
+
+  /* =========================================================
+     LOGICA SQUADRA (6 SLOT + PICKER COMPLETO + FULLSCREEN)
+     ========================================================= */
   const SQUAD_STORAGE_KEY = 'wb_squadra_v1';
   const gridEl = document.getElementById('wbSquadGrid');
   const countEl = document.getElementById('wbSquadCount');
@@ -8196,6 +8506,7 @@ async function scanRadar() {
   const sqmPrev = document.getElementById('wbSqmPrev');
   const sqmNext = document.getElementById('wbSqmNext');
   const sqmPosLabel = document.getElementById('wbSqmPosLabel');
+  const sqmCircle = document.getElementById('wbSqmCircle');
   const sqmSprite = document.getElementById('wbSqmSprite');
   const sqmName = document.getElementById('wbSqmName');
   const sqmSci = document.getElementById('wbSqmSci');
@@ -8215,6 +8526,14 @@ async function scanRadar() {
   let miniMarker = null;
   const callAudio = new Audio();
   const inatAudioCache = new Map();
+
+  // Animazione sincronizzata al verso
+  callAudio.addEventListener('play', () => { if (sqmCircle) sqmCircle.classList.add('is-singing'); });
+  callAudio.addEventListener('pause', () => { if (sqmCircle) sqmCircle.classList.remove('is-singing'); });
+  callAudio.addEventListener('ended', () => {
+    if (sqmCircle) sqmCircle.classList.remove('is-singing');
+    if (sqmPlayCall) sqmPlayCall.textContent = '♪ Riproduci verso (iNaturalist)';
+  });
 
   function playTick() {
     if (typeof playDexSfx === 'function') {
@@ -8240,7 +8559,6 @@ async function scanRadar() {
 
   function getLifeListEntries() {
     const bySci = new Map();
-    // 1. Dati con coordinate/data dal CSV eBird
     try {
       const box = JSON.parse(localStorage.getItem('wb_box_lifers_geo_v1') || '[]');
       box.forEach(item => {
@@ -8258,7 +8576,6 @@ async function scanRadar() {
       });
     } catch (_) {}
 
-    // 2. Eventuali specie presenti in state.lifeListSci senza coordinate
     if (typeof state !== 'undefined' && state.lifeListSci) {
       state.lifeListSci.forEach(s => {
         const k = normSci(s);
@@ -8274,13 +8591,11 @@ async function scanRadar() {
     try {
       const raw = JSON.parse(localStorage.getItem(SQUAD_STORAGE_KEY) || '[]');
       team = Array.isArray(raw) ? raw.filter(Boolean).slice(0, 6) : [];
-    } catch (_) {
-      team = [];
-    }
+    } catch (_) { team = []; }
   }
 
   function saveTeam() {
-    team = team.filter(Boolean).slice(0, 6); // Compatta sempre: nessuno spazio vuoto in mezzo
+    team = team.filter(Boolean).slice(0, 6);
     localStorage.setItem(SQUAD_STORAGE_KEY, JSON.stringify(team));
   }
 
@@ -8316,15 +8631,13 @@ async function scanRadar() {
           </div>
           <div class="wb-squad-label" style="opacity:.5;">${isNext ? 'Aggiungi' : 'Vuoto'}</div>
         `;
-        slot.onclick = () => {
-          if (team.length < 6) openPicker();
-        };
+        slot.onclick = () => { if (team.length < 6) openPicker(); };
       }
       gridEl.appendChild(slot);
     }
   }
 
-  /* === PICKER LIFE LIST === */
+  /* === PICKER LIFE LIST COMPLETO (A -> Z) === */
   function renderPickerList(filter = '') {
     const q = filter.trim().toLowerCase();
     const inTeam = new Set(team.map(m => normSci(m.sci)));
@@ -8334,12 +8647,15 @@ async function scanRadar() {
     );
 
     pickerList.innerHTML = '';
+    pickerList.scrollTop = 0;
+
     if (!entries.length) {
-      pickerList.innerHTML = '<div style="padding:14px;text-align:center;font-size:12px;opacity:.65;">Nessuna specie disponibile. Carica prima il tuo MyEBirdData.csv dal tasto eBird.</div>';
+      pickerList.innerHTML = '<div style="padding:14px;text-align:center;font-size:12px;opacity:.65;">Nessuna specie trovata.</div>';
       return;
     }
 
-    entries.slice(0, 80).forEach(entry => {
+    const frag = document.createDocumentFragment();
+    entries.forEach(entry => {
       const sp = findSp(entry.sci);
       const row = document.createElement('div');
       row.className = 'wb-squad-pick-row';
@@ -8358,8 +8674,9 @@ async function scanRadar() {
         renderTeamGrid();
         pickerBg.classList.remove('open');
       };
-      pickerList.appendChild(row);
+      frag.appendChild(row);
     });
+    pickerList.appendChild(frag);
   }
 
   function openPicker() {
@@ -8371,7 +8688,6 @@ async function scanRadar() {
   if (pickerClose) pickerClose.onclick = () => pickerBg.classList.remove('open');
   if (pickerSearch) pickerSearch.oninput = () => renderPickerList(pickerSearch.value);
 
-  /* === AUDIO INATURALIST === */
   async function playInatCall(sci) {
     callAudio.pause();
     const key = normSci(sci);
@@ -8394,19 +8710,15 @@ async function scanRadar() {
       callAudio.src = url;
       await callAudio.play();
       sqmPlayCall.textContent = '♪ Verso in riproduzione...';
-      callAudio.onended = () => { sqmPlayCall.textContent = '♪ Riproduci verso (iNaturalist)'; };
     } catch (_) {
       sqmPlayCall.textContent = '♪ Riproduci verso (iNaturalist)';
     }
   }
 
-  /* === SCHEDA FULLSCREEN + MINIMAPPA + SWIPE === */
   function renderMemberModal() {
     const member = team[activeIdx];
     if (!member) { closeMemberModal(); return; }
     const sp = findSp(member.sci);
-
-    // Aggiorna eventuali metadati freschi dalla Life List
     const fresh = getLifeListEntries().find(e => normSci(e.sci) === normSci(member.sci)) || member;
 
     sqmPosLabel.textContent = `${activeIdx + 1} / ${team.length}`;
@@ -8417,7 +8729,8 @@ async function scanRadar() {
     sqmLoc.textContent = fresh.loc || 'Coordinate non presenti nel CSV';
     sqmOrderBar.classList.remove('open');
 
-    // Minimappa Leaflet
+    renderSquadEvoMini(sp);
+
     if (typeof L !== 'undefined' && typeof fresh.lat === 'number' && typeof fresh.lon === 'number') {
       miniMapEl.style.display = 'block';
       if (!miniMap) {
@@ -8463,11 +8776,8 @@ async function scanRadar() {
   if (sqmClose) sqmClose.onclick = closeMemberModal;
   if (sqmPrev) sqmPrev.onclick = () => stepMember(-1);
   if (sqmNext) sqmNext.onclick = () => stepMember(1);
-  if (sqmPlayCall) sqmPlayCall.onclick = () => {
-    if (team[activeIdx]) playInatCall(team[activeIdx].sci);
-  };
+  if (sqmPlayCall) sqmPlayCall.onclick = () => { if (team[activeIdx]) playInatCall(team[activeIdx].sci); };
 
-  // Swipe orizzontale nella scheda fullscreen
   let touchStartX = 0;
   if (swipeArea) {
     swipeArea.addEventListener('touchstart', (e) => {
@@ -8480,7 +8790,6 @@ async function scanRadar() {
     }, { passive: true });
   }
 
-  // Rimuovi (compatta automaticamente gli slot verso il primo)
   if (sqmRemoveBtn) {
     sqmRemoveBtn.onclick = () => {
       playTick();
@@ -8491,7 +8800,6 @@ async function scanRadar() {
     };
   }
 
-  // Ordina (sposta lo slot in una posizione 1..team.length senza lasciare buchi)
   if (sqmOrderBtn) {
     sqmOrderBtn.onclick = () => {
       playTick();
