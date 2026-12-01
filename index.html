@@ -8965,28 +8965,44 @@ async function scanRadar() {
   #wbPhyloFsModal.open { display: flex; }
   [data-theme="dark"] #wbPhyloFsModal { background: #121211; }
 
-  #wbPhyloFsStage {
+#wbPhyloFsStage {
     flex: 1;
     min-height: 0;
-    overflow: auto;
-    -webkit-overflow-scrolling: touch;
+    overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
-  }
-  #wbPhyloFsModal.is-landscape #wbPhyloFsInner {
-    width: 92dvh;
-    max-width: none;
-    transform: rotate(90deg);
-    transform-origin: center center;
+    position: relative;
   }
   #wbPhyloFsInner {
     width: 100%;
-    max-width: 960px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  #wbPhyloFsInner .wb-phylo-svg-wrap {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
   }
   #wbPhyloFsInner svg {
+    width: 100%;
+    height: 100%;
     max-width: 100%;
-    max-height: 78dvh;
+    max-height: 100%;
+  }
+
+  /* Modalità ruotata 90°: scambia larghezza e altezza usando tutto lo schermo */
+  #wbPhyloFsModal.is-landscape #wbPhyloFsInner {
+    position: absolute;
+    width: calc(100dvh - 86px);
+    height: calc(100vw - 24px);
+    transform: rotate(90deg);
+    transform-origin: center center;
   }
 </style>
 
@@ -9224,25 +9240,23 @@ async function scanRadar() {
     return String(sp.sci || '').trim().split(/\s+/)[0] || 'Genere';
   }
 
-  function filterPoolByScope(scope) {
-    const all = getFullPool();
-    const isMyst = (sp) => {
-      const t = String(sp.tier || sp.status || sp.category || sp.dex || '').toLowerCase();
-      return /misterios|accident|vagrant|tier/.test(t) || Boolean(sp.isMisterioso || sp.misterioso);
-    };
-    const isReg = (sp) => {
-      const r = String(sp.region || sp.regione || sp.lombardia || sp.dex || '').toLowerCase();
-      return Boolean(sp.isLombardia || sp.lombardia || /lombard|region/.test(r));
-    };
-
-    if (scope === 'misteriosi') return all.filter(isMyst);
-    if (scope === 'regionale') {
-      const reg = all.filter(sp => !isMyst(sp) && isReg(sp));
-      return reg.length ? reg : all.filter(sp => !isMyst(sp));
-    }
-    return all.filter(sp => !isMyst(sp));
+function getSpeciesDexNum(sp, idx) {
+    const raw = sp.num ?? sp.number ?? sp.id ?? sp.dexNum ?? sp.index;
+    const n = parseInt(String(raw || '').replace(/\D+/g, ''), 10);
+    return Number.isFinite(n) && n > 0 ? n : (idx + 1);
   }
 
+  function filterPoolByScope(scope) {
+    const all = getFullPool();
+    if (scope === 'regionale') {
+      return all.filter((sp, i) => getSpeciesDexNum(sp, i) <= 264);
+    }
+    if (scope === 'nazionale') {
+      return all.filter((sp, i) => getSpeciesDexNum(sp, i) <= 337);
+    }
+    // Misteriosi: tutti gli uccelli d'Italia (fino al 584)
+    return all.slice(0, 584);
+  }
   function buildSubtree(pool, seenSet, path) {
     if (path.length === 0) {
       const byOrder = new Map();
@@ -9535,8 +9549,8 @@ async function scanRadar() {
 
       svg += `<g class="wb-phylo-node-hit" data-leaf-idx="${idx}">`;
       svg += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="${lf._isHl ? 3.5 : 2.5}" fill="${lf._isHl ? '#dc2626' : (lf.seen > 0 ? '#16a34a' : 'currentColor')}" fill-opacity="${lf.seen > 0 || lf._isHl ? 1 : 0.3}"/>`;
-      if (imgHtml) {
-        svg += `<foreignObject x="${(sx - 11).toFixed(1)}" y="${(sy - 11).toFixed(1)}" width="22" height="22"><div xmlns="http://www.w3.org/1999/xhtml" class="wb-phylo-fo-img" style="opacity:${lf.seen > 0 || lf._isHl ? 1 : 0.45};">${imgHtml}</div></foreignObject>`;
+      if (lf.rep) {
+        svg += `<image class="wb-phylo-svg-img" data-sticker-leaf="${idx}" x="${(sx - 11).toFixed(1)}" y="${(sy - 11).toFixed(1)}" width="22" height="22" preserveAspectRatio="xMidYMid meet" opacity="${lf.seen > 0 || lf._isHl ? 1 : 0.45}"/>`;
       }
       svg += `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" transform="rotate(${rot.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)})" font-size="8.5" font-weight="${lf._isHl || lf.seen > 0 ? 700 : 400}" fill="${col}" opacity="${op}" font-family="system-ui,sans-serif">${labelTxt}</text>`;
       svg += `</g>`;
@@ -9548,6 +9562,25 @@ async function scanRadar() {
     wrap.className = 'wb-phylo-svg-wrap';
     wrap.innerHTML = svg;
     container.appendChild(wrap);
+    // Risolve ogni sticker tramite buildStickerImgHTML (con tutti i fallback) e lo applica all'<image> SVG nativo
+    if (typeof buildStickerImgHTML === 'function') {
+      wrap.querySelectorAll('image.wb-phylo-svg-img').forEach(svgImg => {
+        const lf = leaves[Number(svgImg.dataset.stickerLeaf)];
+        if (!lf || !lf.rep) return;
+        const tmp = document.createElement('div');
+        tmp.innerHTML = buildStickerImgHTML(lf.rep, '', '');
+        const probe = tmp.querySelector('img');
+        if (!probe) return;
+        const applySrc = () => {
+          const finalSrc = probe.currentSrc || probe.src;
+          if (finalSrc) svgImg.setAttribute('href', finalSrc);
+        };
+        if (probe.complete && probe.naturalWidth > 0) applySrc();
+        else probe.addEventListener('load', applySrc);
+        // Imposta subito anche l'src iniziale per caricamento istantaneo
+        if (probe.getAttribute('src')) svgImg.setAttribute('href', probe.getAttribute('src'));
+      });
+    }
 
     wrap.querySelectorAll('.wb-phylo-node-hit').forEach(g => {
       g.onclick = () => {
