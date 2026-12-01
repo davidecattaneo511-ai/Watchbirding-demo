@@ -654,6 +654,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -8179,13 +8180,642 @@ async function scanRadar() {
   </div>
 </section>
 
-<!-- Vista MEDAGLIE -->
+<!-- === SEZIONE MEDAGLIE 3D (8 OBIETTIVI · 60 SPECIE) === -->
+<style>
+  #wbViewMedaglie { max-width: 720px; }
+
+  .wb-medals-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 18px 14px;
+    margin-top: 16px;
+  }
+  @media (min-width: 540px) {
+    .wb-medals-grid { grid-template-columns: repeat(4, 1fr); }
+  }
+
+  .wb-medal-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    user-select: none;
+    perspective: 700px;
+  }
+
+  /* Cerchio con anello di avanzamento percentuale */
+  .wb-medal-ring {
+    position: relative;
+    width: 112px;
+    height: 112px;
+    border-radius: 50%;
+    padding: 5px;
+    background: conic-gradient(
+      var(--ring-col, #181817) var(--pct-deg, 0deg),
+      rgba(24, 24, 23, 0.12) var(--pct-deg, 0deg)
+    );
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.2s ease;
+  }
+  [data-theme="dark"] .wb-medal-ring {
+    background: conic-gradient(
+      var(--ring-col, #f5f5f2) var(--pct-deg, 0deg),
+      rgba(255, 255, 255, 0.14) var(--pct-deg, 0deg)
+    );
+  }
+  .wb-medal-card.is-unlocked .wb-medal-ring {
+    --ring-col: #16a34a;
+  }
+
+  .wb-medal-inner {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: var(--bg, #ffffff);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+  }
+  [data-theme="dark"] .wb-medal-inner { background: #181817; }
+
+  .wb-medal-inner model-viewer {
+    width: 86%;
+    height: 86%;
+    pointer-events: none;
+    --poster-color: transparent;
+  }
+
+  /* Medaglia non ancora ottenuta: oscurata */
+  .wb-medal-card.is-locked .wb-medal-inner model-viewer {
+    filter: brightness(0) opacity(0.32);
+  }
+  [data-theme="dark"] .wb-medal-card.is-locked .wb-medal-inner model-viewer {
+    filter: brightness(0) invert(1) opacity(0.24);
+  }
+
+  /* Animazione giravolta (solo per medaglie ottenute) */
+  @keyframes wbMedalSpin {
+    0%   { transform: rotateY(0deg) scale(1); }
+    45%  { transform: rotateY(180deg) scale(1.12); }
+    100% { transform: rotateY(360deg) scale(1); }
+  }
+  .wb-medal-card.is-spinning .wb-medal-ring {
+    animation: wbMedalSpin 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .wb-medal-pct {
+    position: absolute;
+    bottom: -4px;
+    right: -2px;
+    background: #181817;
+    color: #f5f5f2;
+    border: 2px solid var(--bg, #ffffff);
+    border-radius: 999px;
+    padding: 1px 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 800;
+  }
+  [data-theme="dark"] .wb-medal-pct {
+    background: #f5f5f2;
+    color: #181817;
+    border-color: #181817;
+  }
+  .wb-medal-card.is-unlocked .wb-medal-pct {
+    background: #16a34a;
+    color: #ffffff;
+  }
+
+  .wb-medal-name {
+    font-size: 12px;
+    font-weight: 800;
+    text-align: center;
+    line-height: 1.2;
+  }
+  .wb-medal-sub {
+    font-size: 10px;
+    opacity: 0.65;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  /* === SCHERMATA FULLSCREEN MEDAGLIA === */
+  #wbMedalModal {
+    position: fixed;
+    inset: 0;
+    z-index: 1280;
+    background: var(--bg, #ffffff);
+    color: inherit;
+    display: none;
+    flex-direction: column;
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+  #wbMedalModal.open { display: flex; }
+  [data-theme="dark"] #wbMedalModal { background: #121211; }
+
+  .wb-mm-inner {
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 0 18px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .wb-mm-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .wb-mm-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 6px;
+  }
+  .wb-mm-stage {
+    width: 196px;
+    height: 196px;
+    border-radius: 50%;
+    padding: 6px;
+    background: conic-gradient(
+      var(--ring-col, #181817) var(--pct-deg, 0deg),
+      rgba(24, 24, 23, 0.12) var(--pct-deg, 0deg)
+    );
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .wb-mm-stage-in {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: var(--bg, #ffffff);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  [data-theme="dark"] .wb-mm-stage-in { background: #181817; }
+  .wb-mm-stage-in model-viewer {
+    width: 90%;
+    height: 90%;
+    --poster-color: transparent;
+  }
+  #wbMedalModal.is-locked .wb-mm-stage-in model-viewer {
+    filter: brightness(0) opacity(0.32);
+  }
+  [data-theme="dark"] #wbMedalModal.is-locked .wb-mm-stage-in model-viewer {
+    filter: brightness(0) invert(1) opacity(0.24);
+  }
+
+  .wb-mm-badge-date {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: rgba(22, 163, 74, 0.14);
+    color: #15803d;
+  }
+  [data-theme="dark"] .wb-mm-badge-date { color: #4ade80; }
+
+  /* Griglia specie incluse nella medaglia */
+  .wb-mm-species-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  .wb-mm-sp-card {
+    border: 1px solid rgba(24, 24, 23, 0.12);
+    border-radius: 14px;
+    padding: 10px 6px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    text-align: center;
+    cursor: pointer;
+    background: rgba(24, 24, 23, 0.02);
+  }
+  [data-theme="dark"] .wb-mm-sp-card {
+    border-color: rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .wb-mm-sp-img {
+    width: 60px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .wb-mm-sp-img img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: none !important;
+  }
+  /* Specie mancante: sticker oscurato come nel BirdDex */
+  .wb-mm-sp-card.is-missing .wb-mm-sp-img img {
+    filter: brightness(0) opacity(0.28) !important;
+  }
+  [data-theme="dark"] .wb-mm-sp-card.is-missing .wb-mm-sp-img img {
+    filter: brightness(0) invert(1) opacity(0.22) !important;
+  }
+  .wb-mm-sp-name {
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+  .wb-mm-sp-card.is-missing .wb-mm-sp-name { opacity: 0.55; }
+  .wb-mm-sp-date {
+    font-size: 9px;
+    opacity: 0.6;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+</style>
+
 <section id="wbViewMedaglie" class="wb-extra-view">
   <div class="wb-card-panel">
-    <h2 style="font-size:18px;font-weight:800;margin:0 0 6px;">Medaglie</h2>
-    <p style="font-size:13px;opacity:.7;margin:0;">Sezione pronta per il tuo medagliere personalizzato.</p>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;">
+      <h2 style="font-size:18px;font-weight:800;margin:0;">Medagliere</h2>
+      <span id="wbMedalsSummary" style="font-size:12px;opacity:.68;font-family:monospace;">0 / 8</span>
+    </div>
+    <p style="font-size:12px;opacity:.7;margin:4px 0 0;">Completa tutti gli avvistamenti di un gruppo per sbloccare la medaglia 3D.</p>
+    <div id="wbMedalsGrid" class="wb-medals-grid"></div>
   </div>
 </section>
+
+<!-- Modale Fullscreen Medaglia -->
+<div id="wbMedalModal">
+  <div class="wb-mm-inner">
+    <div class="wb-mm-top">
+      <span id="wbMmGroup" style="font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.65;">---</span>
+      <button id="wbMmClose" type="button" class="wb-map-pill active">Chiudi</button>
+    </div>
+
+    <div class="wb-mm-hero">
+      <div id="wbMmStage" class="wb-mm-stage">
+        <div id="wbMmStageIn" class="wb-mm-stage-in"></div>
+      </div>
+      <h2 id="wbMmTitle" style="font-size:22px;font-weight:800;margin:4px 0 0;">---</h2>
+      <div id="wbMmEnv" style="font-size:12px;opacity:.7;">---</div>
+      <div id="wbMmDateWrap"></div>
+    </div>
+
+    <div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.6;display:flex;justify-content:space-between;">
+      <span>Specie richieste</span>
+      <span id="wbMmCountLabel">0 / 0</span>
+    </div>
+    <div id="wbMmSpeciesGrid" class="wb-mm-species-grid"></div>
+  </div>
+</div>
+
+<script>
+(function initWatchBirdingMedaglie() {
+  const MODELS_DIR = './3d_models/';
+
+  const MEDALS_DEF = [
+    {
+      id: 'garzaia',
+      name: 'Medaglia Garzaia',
+      file: 'medaglia_garzaia.glb',
+      group: 'Ardeidi (9)',
+      env: 'Canneti, lanche e risaie',
+      species: [
+        { it: 'Airone cenerino',        sci: ['ardea cinerea'] },
+        { it: 'Airone bianco maggiore', sci: ['ardea alba', 'casmerodius albus'] },
+        { it: 'Garzetta',               sci: ['egretta garzetta'] },
+        { it: 'Airone guardabuoi',      sci: ['ardea ibis', 'bubulcus ibis'] },
+        { it: 'Nitticora',              sci: ['nycticorax nycticorax'] },
+        { it: 'Sgarza ciuffetto',       sci: ['ardeola ralloides'] },
+        { it: 'Airone rosso',           sci: ['ardea purpurea'] },
+        { it: 'Tarabusino',             sci: ['botaurus minutus', 'ixobrychus minutus'] },
+        { it: 'Tarabuso',               sci: ['botaurus stellaris'] }
+      ]
+    },
+    {
+      id: 'fronda',
+      name: 'Medaglia Fronda',
+      file: 'medaglia_fronda.glb',
+      group: 'Paridi, Egitalidi, Remizidi e Panuridi (9)',
+      env: 'Parchi, boschi e canneti',
+      species: [
+        { it: 'Cinciallegra',           sci: ['parus major'] },
+        { it: 'Cinciarella',            sci: ['cyanistes caeruleus', 'parus caeruleus'] },
+        { it: 'Cincia mora',            sci: ['periparus ater', 'parus ater'] },
+        { it: 'Cincia dal ciuffo',      sci: ['lophophanes cristatus', 'parus cristatus'] },
+        { it: 'Cincia bigia',           sci: ['poecile palustris', 'parus palustris'] },
+        { it: 'Cincia bigia alpestre',  sci: ['poecile montanus', 'parus montanus'] },
+        { it: 'Codibugnolo',            sci: ['aegithalos caudatus'] },
+        { it: 'Pendolino',              sci: ['remiz pendulinus'] },
+        { it: 'Basettino',              sci: ['panurus biarmicus'] }
+      ]
+    },
+    {
+      id: 'tuffo',
+      name: 'Medaglia Tuffo',
+      file: 'medaglia_tuffo.glb',
+      group: 'Podicipedidi, Gaviidi e Smerghi (6)',
+      env: 'Grandi laghi prealpini',
+      species: [
+        { it: 'Tuffetto',               sci: ['tachybaptus ruficollis'] },
+        { it: 'Svasso maggiore',        sci: ['podiceps cristatus'] },
+        { it: 'Svasso piccolo',         sci: ['podiceps nigricollis'] },
+        { it: 'Strolaga mezzana',       sci: ['gavia arctica'] },
+        { it: 'Smergo maggiore',        sci: ['mergus merganser'] },
+        { it: 'Smergo minore',          sci: ['mergus serrator'] }
+      ]
+    },
+    {
+      id: 'lanca',
+      name: 'Medaglia Lanca',
+      file: 'medaglia_lanca.glb',
+      group: 'Genere Tringa (6)',
+      env: 'Lanche fluviali, greti e risaie in passo',
+      species: [
+        { it: 'Totano moro',            sci: ['tringa erythropus'] },
+        { it: 'Pettegola',              sci: ['tringa totanus'] },
+        { it: 'Albastrello',            sci: ['tringa stagnatilis'] },
+        { it: 'Pantana',                sci: ['tringa nebularia'] },
+        { it: 'Piro-piro culbianco',    sci: ['tringa ochropus'] },
+        { it: 'Piro-piro boschereccio', sci: ['tringa glareola'] }
+      ]
+    },
+    {
+      id: 'picchiata',
+      name: 'Medaglia Picchiata',
+      file: 'medaglia_picchiata.glb',
+      group: 'Falconidi (5)',
+      env: 'Campagne aperte e falesie',
+      species: [
+        { it: 'Gheppio',                sci: ['falco tinnunculus'] },
+        { it: 'Falco pellegrino',       sci: ['falco peregrinus'] },
+        { it: 'Lodolaio',               sci: ['falco subbuteo'] },
+        { it: 'Falco cuculo',           sci: ['falco vespertinus'] },
+        { it: 'Smeriglio',              sci: ['falco columbarius'] }
+      ]
+    },
+    {
+      id: 'corteccia',
+      name: 'Medaglia Corteccia',
+      file: 'medaglia_corteccia.glb',
+      group: 'Picidi (8)',
+      env: 'Boschi maturi e abetine',
+      species: [
+        { it: 'Picchio rosso maggiore', sci: ['dendrocopos major'] },
+        { it: 'Picchio verde',          sci: ['picus viridis'] },
+        { it: 'Picchio rosso minore',   sci: ['dryobates minor', 'dendrocopos minor'] },
+        { it: 'Picchio nero',           sci: ['dryocopus martius'] },
+        { it: 'Torcicollo',             sci: ['jynx torquilla'] },
+        { it: 'Picchio cenerino',       sci: ['picus canus'] },
+        { it: 'Picchio rosso mezzano',  sci: ['dendrocoptes medius', 'leiopicus medius', 'dendrocopos medius'] },
+        { it: 'Picchio tridattilo',     sci: ['picoides tridactylus'] }
+      ]
+    },
+    {
+      id: 'luna',
+      name: 'Medaglia Luna',
+      file: 'medaglia_luna.glb',
+      group: 'Strigiformi (9)',
+      env: 'Cascine, boschi e foreste di notte',
+      species: [
+        { it: 'Civetta',                sci: ['athene noctua'] },
+        { it: 'Allocco',                sci: ['strix aluco'] },
+        { it: 'Barbagianni',            sci: ['tyto alba'] },
+        { it: 'Assiolo',                sci: ['otus scops'] },
+        { it: 'Gufo comune',            sci: ['asio otus'] },
+        { it: 'Gufo di palude',         sci: ['asio flammeus'] },
+        { it: 'Gufo reale',             sci: ['bubo bubo'] },
+        { it: 'Civetta nana',           sci: ['glaucidium passerinum'] },
+        { it: 'Civetta capogrosso',     sci: ['aegolius funereus'] }
+      ]
+    },
+    {
+      id: 'vetta',
+      name: 'Medaglia Vetta',
+      file: 'medaglia_vetta.glb',
+      group: 'Galliformi (8)',
+      env: 'Alta montagna e Alpi',
+      species: [
+        { it: 'Fagiano comune',         sci: ['phasianus colchicus'] },
+        { it: 'Quaglia',                sci: ['coturnix coturnix'] },
+        { it: 'Pernice rossa',          sci: ['alectoris rufa'] },
+        { it: 'Coturnice',              sci: ['alectoris graeca'] },
+        { it: 'Fagiano di monte',       sci: ['lyrurus tetrix', 'tetrao tetrix'] },
+        { it: 'Francolino di monte',    sci: ['tetrastes bonasia', 'bonasa bonasia'] },
+        { it: 'Pernice bianca',         sci: ['lagopus muta'] },
+        { it: 'Gallo cedrone',          sci: ['tetrao urogallus'] }
+      ]
+    }
+  ];
+
+  const section = document.getElementById('wbViewMedaglie');
+  const gridEl = document.getElementById('wbMedalsGrid');
+  const summaryEl = document.getElementById('wbMedalsSummary');
+  const modal = document.getElementById('wbMedalModal');
+  const mmClose = document.getElementById('wbMmClose');
+  const mmGroup = document.getElementById('wbMmGroup');
+  const mmStage = document.getElementById('wbMmStage');
+  const mmStageIn = document.getElementById('wbMmStageIn');
+  const mmTitle = document.getElementById('wbMmTitle');
+  const mmEnv = document.getElementById('wbMmEnv');
+  const mmDateWrap = document.getElementById('wbMmDateWrap');
+  const mmCountLabel = document.getElementById('wbMmCountLabel');
+  const mmSpeciesGrid = document.getElementById('wbMmSpeciesGrid');
+
+  if (!section || !gridEl) return;
+
+  function normSci(s) {
+    return (s || '').toLowerCase().trim().split(/\s+/).slice(0, 2).join(' ');
+  }
+
+  function getPool() {
+    if (typeof ALL_EMBEDDED_DEX !== 'undefined' && ALL_EMBEDDED_DEX.length) return ALL_EMBEDDED_DEX;
+    if (typeof SPECIES_DB !== 'undefined' && SPECIES_DB.length) return SPECIES_DB;
+    return [];
+  }
+
+  // Mappa tutte le specie viste con la loro data di primo avvistamento
+  function getSeenMapWithDates() {
+    const map = new Map();
+    try {
+      const box = JSON.parse(localStorage.getItem('wb_box_lifers_geo_v1') || '[]');
+      box.forEach(item => {
+        const k = normSci(item.sci);
+        if (k) map.set(k, item.date || '');
+      });
+    } catch (_) {}
+    if (typeof state !== 'undefined' && state.lifeListSci) {
+      state.lifeListSci.forEach(s => {
+        const k = normSci(s);
+        if (k && !map.has(k)) map.set(k, '');
+      });
+    }
+    return map;
+  }
+
+  function findDexSpecies(sciList, fallbackIt) {
+    const pool = getPool();
+    for (const s of sciList) {
+      const found = pool.find(p => normSci(p.sci) === s);
+      if (found) return found;
+    }
+    return { it: fallbackIt, sci: sciList[0], code: '' };
+  }
+
+  function evaluateMedal(medal, seenMap) {
+    const details = medal.species.map(entry => {
+      let seen = false;
+      let date = '';
+      for (const s of entry.sci) {
+        if (seenMap.has(s)) {
+          seen = true;
+          date = seenMap.get(s) || '';
+          break;
+        }
+      }
+      const dexSp = findDexSpecies(entry.sci, entry.it);
+      return { ...entry, seen, date, dexSp };
+    });
+
+    const seenCount = details.filter(d => d.seen).length;
+    const total = details.length;
+    const pct = Math.round((seenCount / total) * 100);
+    const unlocked = seenCount === total;
+
+    // Data di conseguimento = data dell'ultimo uccello della lista avvistato
+    let achievedDate = '';
+    if (unlocked) {
+      const validDates = details.map(d => d.date).filter(Boolean).sort();
+      achievedDate = validDates.length ? validDates[validDates.length - 1] : 'Completata';
+    }
+
+    return { medal, details, seenCount, total, pct, unlocked, achievedDate };
+  }
+
+  function openMedalModal(ev) {
+    modal.classList.toggle('is-locked', !ev.unlocked);
+    mmGroup.textContent = ev.medal.group;
+    mmTitle.textContent = ev.medal.name;
+    mmEnv.textContent = ev.medal.env;
+    mmCountLabel.textContent = `${ev.seenCount} / ${ev.total} (${ev.pct}%)`;
+
+    const deg = Math.round((ev.pct / 100) * 360);
+    mmStage.style.setProperty('--pct-deg', deg + 'deg');
+    mmStage.style.setProperty('--ring-col', ev.unlocked ? '#16a34a' : '#181817');
+
+    // Modello 3D interattivo (ruota automaticamente solo se sbloccata)
+    mmStageIn.innerHTML = `
+      <model-viewer
+        src="${MODELS_DIR}${ev.medal.file}"
+        alt="${ev.medal.name}"
+        ${ev.unlocked ? 'auto-rotate rotation-per-second="35deg" camera-controls' : ''}
+        disable-zoom
+        interaction-prompt="none"
+        shadow-intensity="0.5"
+        exposure="1.05"
+      ></model-viewer>
+    `;
+
+    mmDateWrap.innerHTML = ev.unlocked
+      ? `<span class="wb-mm-badge-date">★ Ottenuta il ${ev.achievedDate}</span>`
+      : `<span style="font-size:11px;opacity:.65;font-family:monospace;">Mancano ${ev.total - ev.seenCount} specie per sbloccarla</span>`;
+
+    mmSpeciesGrid.innerHTML = '';
+    ev.details.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'wb-mm-sp-card ' + (item.seen ? 'is-seen' : 'is-missing');
+      const imgHtml = typeof buildStickerImgHTML === 'function'
+        ? buildStickerImgHTML(item.dexSp, '', '')
+        : `<span>${item.it.slice(0, 2)}</span>`;
+      card.innerHTML = `
+        <div class="wb-mm-sp-img">${imgHtml}</div>
+        <div class="wb-mm-sp-name">${item.it}</div>
+        <div class="wb-mm-sp-date">${item.seen ? (item.date || 'Avvistato') : 'Mancante'}</div>
+      `;
+      card.onclick = () => {
+        if (item.dexSp && item.dexSp.code && typeof openStickerSheet === 'function') {
+          openStickerSheet(item.dexSp.code, 'dex');
+        }
+      };
+      mmSpeciesGrid.appendChild(card);
+    });
+
+    modal.classList.add('open');
+  }
+
+  function closeMedalModal() {
+    modal.classList.remove('open');
+    mmStageIn.innerHTML = ''; // Libera subito il contesto WebGL su iOS
+  }
+  if (mmClose) mmClose.onclick = closeMedalModal;
+
+  function renderMedalsGrid() {
+    const seenMap = getSeenMapWithDates();
+    const evaluated = MEDALS_DEF.map(m => evaluateMedal(m, seenMap));
+    const unlockedCount = evaluated.filter(e => e.unlocked).length;
+    if (summaryEl) summaryEl.textContent = `${unlockedCount} / ${evaluated.length}`;
+
+    gridEl.innerHTML = '';
+    evaluated.forEach(ev => {
+      const card = document.createElement('div');
+      card.className = 'wb-medal-card ' + (ev.unlocked ? 'is-unlocked' : 'is-locked');
+      const deg = Math.round((ev.pct / 100) * 360);
+
+      card.innerHTML = `
+        <div class="wb-medal-ring" style="--pct-deg:${deg}deg;">
+          <div class="wb-medal-inner">
+            <model-viewer
+              src="${MODELS_DIR}${ev.medal.file}"
+              alt="${ev.medal.name}"
+              disable-zoom
+              interaction-prompt="none"
+              shadow-intensity="0.3"
+            ></model-viewer>
+          </div>
+          <span class="wb-medal-pct">${ev.pct}%</span>
+        </div>
+        <div class="wb-medal-name">${ev.medal.name}</div>
+        <div class="wb-medal-sub">${ev.seenCount}/${ev.total}${ev.unlocked && ev.achievedDate ? ' · ' + ev.achievedDate : ''}</div>
+      `;
+
+      card.onclick = () => {
+        if (typeof playDexSfx === 'function') { try { playDexSfx('tick'); } catch (_) {} }
+        if (ev.unlocked) {
+          // Medaglia ottenuta: fa la giravolta e poi apre la schermata fullscreen
+          card.classList.remove('is-spinning');
+          void card.offsetWidth;
+          card.classList.add('is-spinning');
+          setTimeout(() => {
+            card.classList.remove('is-spinning');
+            openMedalModal(ev);
+          }, 560);
+        } else {
+          // Medaglia non ottenuta: nessuna animazione, apre subito la consultazione
+          openMedalModal(ev);
+        }
+      };
+
+      gridEl.appendChild(card);
+    });
+  }
+
+  // Rende/aggiorna il medagliere ogni volta che apri la tab "Medaglie"
+  const obs = new MutationObserver(() => {
+    if (section.classList.contains('active')) renderMedalsGrid();
+  });
+  obs.observe(section, { attributes: true, attributeFilter: ['class'] });
+})();
+</script>
 
 <!-- Picker Life List -->
 <div id="wbSquadPickerBg" class="wb-squad-picker-bg">
