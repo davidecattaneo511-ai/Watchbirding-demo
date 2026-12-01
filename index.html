@@ -6969,8 +6969,26 @@ function createStickerIcon(sp) {
     }
   }, true);
 
-  /* === 2. MODALITA' RICERCA SPECIE (eBird 7g/30g + GBIF Anno/Sempre) === */
-  async function Search() {
+/* === 2. MODALITA' RICERCA SPECIE (eBird 7g/30g + GBIF Anno/Sempre) === */
+  function getEbirdSpeciesCode(sp) {
+    if (!sp) return null;
+    const sciRaw = (sp.sci || '').trim();
+    const sciLow = sciRaw.toLowerCase();
+    let code = null;
+
+    if (typeof EBIRD_CODE_BY_SCI !== 'undefined' && EBIRD_CODE_BY_SCI) {
+      if (typeof EBIRD_CODE_BY_SCI.get === 'function') {
+        code = EBIRD_CODE_BY_SCI.get(sciLow) || EBIRD_CODE_BY_SCI.get(sciRaw);
+      } else {
+        code = EBIRD_CODE_BY_SCI[sciLow] || EBIRD_CODE_BY_SCI[sciRaw];
+      }
+    }
+    code = code || sp.ebirdCode || sp.code || '';
+    // Un codice eBird valido contiene lettere (es. "eurrob1"), non è solo numerico
+    return (typeof code === 'string' && /[a-z]/i.test(code)) ? code : null;
+  }
+
+  async function runSpeciesSearch() {
     if (!selectedSpecies || !markersLayer) return;
     markersLayer.clearLayers();
     statusEl.textContent = `Cerco ${selectedSpecies.it} (${activeRange})...`;
@@ -6982,20 +7000,28 @@ function createStickerIcon(sp) {
       if (activeRange === 'week' || activeRange === 'month') {
         if (!ebirdKey) {
           statusEl.textContent = 'Inserisci la chiave API eBird (icona ⚙️ in alto) per 7g / 30g.';
-          cfgBox.classList.add('open');
+          if (cfgBox) cfgBox.classList.add('open');
           return;
         }
-        const sciKey = (selectedSpecies.sci || '').toLowerCase().trim();
-        const spCode = (typeof EBIRD_CODE_BY_SCI !== 'undefined'
-        ? (typeof EBIRD_CODE_BY_SCI.get === 'function'
-        ? (EBIRD_CODE_BY_SCI.get(sciKey) || EBIRD_CODE_BY_SCI.get(selectedSpecies.sci))
-        : (EBIRD_CODE_BY_SCI[sciKey] || EBIRD_CODE_BY_SCI[selectedSpecies.sci]))
-        : null) || selectedSpecies.ebirdCode || selectedSpecies.code;
+
+        const spCode = getEbirdSpeciesCode(selectedSpecies);
         const back = activeRange === 'week' ? 7 : 30;
-        const url = `https://api.ebird.org/v2/data/obs/geo/recent/${encodeURIComponent(spCode)}?lat=${userPos.lat}&lng=${userPos.lon}&dist=50&back=${back}`;
-        const res = await fetch(url, { headers: { 'X-eBirdApiToken': ebirdKey } });
-        if (!res.ok) throw new Error(`eBird HTTP ${res.status}`);
-        const obs = await res.json();
+        let obs = [];
+
+        if (spCode) {
+          const url = `https://api.ebird.org/v2/data/obs/geo/recent/${encodeURIComponent(spCode)}?lat=${userPos.lat}&lng=${userPos.lon}&dist=50&back=${back}`;
+          const res = await fetch(url, { headers: { 'X-eBirdApiToken': ebirdKey } });
+          if (res.ok) obs = await res.json();
+        } else {
+          // Fallback: scarica gli avvistamenti in zona e filtra per nome scientifico
+          const url = `https://api.ebird.org/v2/data/obs/geo/recent?lat=${userPos.lat}&lng=${userPos.lon}&dist=50&back=${back}&maxResults=300`;
+          const res = await fetch(url, { headers: { 'X-eBirdApiToken': ebirdKey } });
+          if (res.ok) {
+            const all = await res.json();
+            const targetSci = (selectedSpecies.sci || '').toLowerCase().trim();
+            obs = all.filter(o => (o.sciName || '').toLowerCase().startsWith(targetSci));
+          }
+        }
 
         obs.forEach(o => {
           const m = L.marker([o.lat, o.lng], { icon: createStickerIcon(selectedSpecies) })
@@ -7003,9 +7029,8 @@ function createStickerIcon(sp) {
           markersLayer.addLayer(m);
           bounds.push([o.lat, o.lng]);
         });
-        statusEl.textContent = `${selectedSpecies.it}: ${obs.length} avvistamenti eBird (raggio 50 km, ${back}g).`;
+        statusEl.textContent = `${selectedSpecies.it}: ${obs.length} avvistamenti eBird (50 km · ${back}g).`;
       } else {
-        // Ultimo anno / Sempre via GBIF (contiene lo storico eBird)
         const yearNow = new Date().getFullYear();
         const yearParam = activeRange === 'year' ? `&year=${yearNow - 1},${yearNow}` : '';
         const url = `https://api.gbif.org/v1/occurrence/search?scientificName=${encodeURIComponent(selectedSpecies.sci)}&country=IT&hasCoordinate=true&limit=120${yearParam}`;
@@ -7031,39 +7056,61 @@ function createStickerIcon(sp) {
   }
 
   if (searchInput && suggestBox) {
-    searchInput.oninput = () => {
+    let currentMatches = [];
+
+    const pickSpecies = (sp) => {
+      selectedSpecies = sp;
+      searchInput.value = sp.it;
+      suggestBox.style.display = 'none';
+      runSpeciesSearch();
+    };
+
+    searchInput.addEventListener('input', () => {
       const q = searchInput.value.trim().toLowerCase();
-      if (q.length < 2) { suggestBox.style.display = 'none'; return; }
-      const matches = getPool().filter(s =>
+      if (q.length < 2) {
+        suggestBox.style.display = 'none';
+        currentMatches = [];
+        return;
+      }
+      currentMatches = getPool().filter(s =>
         (s.it || '').toLowerCase().includes(q) || (s.sci || '').toLowerCase().includes(q)
       ).slice(0, 8);
-      if (!matches.length) { suggestBox.style.display = 'none'; return; }
+
+      if (!currentMatches.length) {
+        suggestBox.style.display = 'none';
+        return;
+      }
       suggestBox.innerHTML = '';
-      matches.forEach(sp => {
+      currentMatches.forEach(sp => {
         const div = document.createElement('div');
         div.className = 'wb-map-sug-item';
         div.innerHTML = `<b>${sp.it}</b><span style="opacity:.65;font-style:italic;">${sp.sci}</span>`;
-        div.onclick = () => {
-          selectedSpecies = sp;
-          searchInput.value = sp.it;
-          suggestBox.style.display = 'none';
-          runSpeciesSearch();
-        };
+        div.addEventListener('click', () => pickSpecies(sp));
         suggestBox.appendChild(div);
       });
       suggestBox.style.display = 'block';
-    };
+    });
+
+    // Permette di avviare la ricerca anche premendo Invio da tastiera
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && currentMatches.length) {
+        e.preventDefault();
+        pickSpecies(currentMatches[0]);
+      }
+    });
   }
 
-  ctrlRicerca.querySelectorAll('[data-range]').forEach(btn => {
-    btn.onclick = () => {
-      ctrlRicerca.querySelectorAll('[data-range]').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      activeRange = btn.dataset.range;
-      if (selectedSpecies) runSpeciesSearch();
-    };
-  });
-
+  if (ctrlRicerca) {
+    ctrlRicerca.querySelectorAll('[data-range]').forEach(btn => {
+      btn.onclick = () => {
+        ctrlRicerca.querySelectorAll('[data-range]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeRange = btn.dataset.range;
+        if (selectedSpecies) runSpeciesSearch();
+      };
+    });
+  }
+  
   /* === 3. MODALITA' AVVISTAMENTI (ULTIMA SETTIMANA INTORNO A TE) === */
   async function runRecentSightings() {
     if (!markersLayer) return;
