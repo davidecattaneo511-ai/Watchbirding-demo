@@ -8828,14 +8828,14 @@ async function scanRadar() {
   renderTeamGrid();
 })();
 </script>
-<!-- === MOTORE ALBERO EVOLUTIVO RADIALE (STILE EVERYBIRD) === -->
+<!-- === MOTORE ALBERO EVOLUTIVO RADIALE v2 (STICKER FIX + TOP BIRDDEX + FULLSCREEN ORIZZONTALE) === -->
 <style>
   .wb-phylo-box {
     border: 1px solid rgba(24, 24, 23, 0.12);
     border-radius: 18px;
     padding: 14px;
     background: rgba(24, 24, 23, 0.02);
-    margin: 14px auto;
+    margin: 10px auto 16px;
     width: 100%;
     box-sizing: border-box;
   }
@@ -8850,6 +8850,12 @@ async function scanRadar() {
     gap: 8px;
     flex-wrap: wrap;
     margin-bottom: 8px;
+  }
+  .wb-phylo-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
   }
   .wb-phylo-scopes {
     display: inline-flex;
@@ -8877,6 +8883,18 @@ async function scanRadar() {
   }
   [data-theme="dark"] .wb-phylo-scope-btn.active { background: #f5f5f2; color: #181817; }
 
+  .wb-phylo-fs-btn {
+    border: 1px solid rgba(24, 24, 23, 0.2);
+    background: transparent;
+    color: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  [data-theme="dark"] .wb-phylo-fs-btn { border-color: rgba(255, 255, 255, 0.22); }
+
   .wb-phylo-crumb {
     display: flex;
     align-items: center;
@@ -8895,9 +8913,7 @@ async function scanRadar() {
     cursor: pointer;
     opacity: 0.65;
   }
-  .wb-phylo-crumb button:hover,
-  .wb-phylo-crumb button.current { opacity: 1; text-decoration: underline; }
-  .wb-phylo-crumb button.current { color: #dc2626; text-decoration: none; }
+  .wb-phylo-crumb button.current { color: #dc2626; opacity: 1; }
 
   .wb-phylo-svg-wrap {
     width: 100%;
@@ -8908,12 +8924,23 @@ async function scanRadar() {
     display: block;
     margin: 0 auto;
     width: 100%;
-    max-width: 680px;
+    max-width: 720px;
     height: auto;
   }
+  .wb-phylo-fo-img {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .wb-phylo-fo-img img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: none !important;
+  }
   .wb-phylo-node-hit { cursor: pointer; }
-  .wb-phylo-node-hit:hover text { opacity: 1 !important; font-weight: 800; }
-
   .wb-phylo-foot {
     margin-top: 8px;
     font-size: 10.5px;
@@ -8921,14 +8948,64 @@ async function scanRadar() {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     line-height: 1.4;
   }
+
+  /* Modale Schermo Intero Orizzontale per l'Albero */
+  #wbPhyloFsModal {
+    position: fixed;
+    inset: 0;
+    z-index: 1350;
+    background: var(--bg, #ffffff);
+    color: inherit;
+    display: none;
+    flex-direction: column;
+    padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  #wbPhyloFsModal.open { display: flex; }
+  [data-theme="dark"] #wbPhyloFsModal { background: #121211; }
+
+  #wbPhyloFsStage {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #wbPhyloFsModal.is-landscape #wbPhyloFsInner {
+    width: 92dvh;
+    max-width: none;
+    transform: rotate(90deg);
+    transform-origin: center center;
+  }
+  #wbPhyloFsInner {
+    width: 100%;
+    max-width: 960px;
+  }
+  #wbPhyloFsInner svg {
+    max-width: 100%;
+    max-height: 78dvh;
+  }
 </style>
+
+<!-- Modale Fullscreen Orizzontale -->
+<div id="wbPhyloFsModal">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-shrink:0;">
+    <strong style="font-size:13px;">Albero Evolutivo</strong>
+    <div style="display:flex;gap:6px;">
+      <button id="wbPhyloFsRotateBtn" type="button" class="wb-phylo-fs-btn">↻ Ruota 90°</button>
+      <button id="wbPhyloFsCloseBtn" type="button" class="wb-map-pill active">Chiudi</button>
+    </div>
+  </div>
+  <div id="wbPhyloFsStage">
+    <div id="wbPhyloFsInner"></div>
+  </div>
+</div>
 
 <script>
 (function initEverybirdPhyloEngine() {
-  /* =========================================================
-     1. TOPOLOGIA CLADISTICA REALE DEGLI ORDINI ITALIANI (MYA)
-     Basata su Prum et al. / Jarvis et al. / TimeTree
-     ========================================================= */
   const ORDER_LABELS = {
     Passeriformes: 'Passeriformi',
     Psittaciformes: 'Pappagalli',
@@ -8956,7 +9033,19 @@ async function scanRadar() {
     Galliformes: 'Galliformi'
   };
 
-  // Albero filogenetico annidato con vere biforcazioni (mya = divergenza del nodo)
+  const ORDER_MYA = {
+    Passeriformes: 54, Psittaciformes: 54, Falconiformes: 54,
+    Piciformes: 50, Coraciiformes: 50, Bucerotiformes: 52,
+    Strigiformes: 58, Accipitriformes: 58,
+    Pelecaniformes: 55, Suliformes: 55, Ciconiiformes: 55,
+    Procellariiformes: 58, Gaviiformes: 58,
+    Charadriiformes: 61, Gruiformes: 62,
+    Apodiformes: 56, Caprimulgiformes: 63,
+    Otidiformes: 61, Cuculiformes: 61, Columbiformes: 62,
+    Podicipediformes: 56, Phoenicopteriformes: 56,
+    Anseriformes: 72, Galliformes: 72
+  };
+
   const AVIAN_CLADOGRAM = {
     id: 'Neognathae', mya: 86, children: [
       {
@@ -9135,13 +9224,6 @@ async function scanRadar() {
     return String(sp.sci || '').trim().split(/\s+/)[0] || 'Genere';
   }
 
-  function getStickerSrc(sp) {
-    if (!sp || typeof buildStickerImgHTML !== 'function') return '';
-    const html = buildStickerImgHTML(sp, '', '');
-    const m = html.match(/src=["']([^"']+)["']/i);
-    return m ? m[1] : '';
-  }
-
   function filterPoolByScope(scope) {
     const all = getFullPool();
     const isMyst = (sp) => {
@@ -9158,15 +9240,10 @@ async function scanRadar() {
       const reg = all.filter(sp => !isMyst(sp) && isReg(sp));
       return reg.length ? reg : all.filter(sp => !isMyst(sp));
     }
-    // Default: nazionale (tutte le specie italiane regolari, misteriosi esclusi)
     return all.filter(sp => !isMyst(sp));
   }
 
-  /* =========================================================
-     2. COSTRUZIONE ALBERO GERARCHICO (ORDINI -> FAM -> GEN -> SPECIE)
-     ========================================================= */
   function buildSubtree(pool, seenSet, path) {
-    // path = [] (Ordini) | [order] (Famiglie) | [order, family] (Generi) | [order, family, genus] (Specie)
     if (path.length === 0) {
       const byOrder = new Map();
       pool.forEach(sp => {
@@ -9205,7 +9282,6 @@ async function scanRadar() {
       return { tree: prune(AVIAN_CLADOGRAM), maxMya: 86, level: 'order' };
     }
 
-    // Livelli interni: Famiglie -> Generi -> Specie (con biforcazioni raggruppate)
     let subPool = pool.filter(sp => getOrderOf(sp) === path[0]);
     let groupFn = getFamilyOf;
     let level = 'family';
@@ -9245,7 +9321,6 @@ async function scanRadar() {
       };
     });
 
-    // Costruisce una gerarchia binaria realistica per le biforcazioni ad arco
     function clusterLeaves(arr, depthMya) {
       if (arr.length <= 1) return arr[0] || null;
       if (arr.length === 2) {
@@ -9272,14 +9347,34 @@ async function scanRadar() {
     return { tree: clusterLeaves(leaves, maxMya * 0.85), maxMya, level };
   }
 
-  /* =========================================================
-     3. RENDERER SVG CLADOGRAMMA RADIALE CON ARCHI E STICKER
-     ========================================================= */
+  /* === MODALE FULLSCREEN ORIZZONTALE === */
+  const fsModal = document.getElementById('wbPhyloFsModal');
+  const fsInner = document.getElementById('wbPhyloFsInner');
+  const fsClose = document.getElementById('wbPhyloFsCloseBtn');
+  const fsRotate = document.getElementById('wbPhyloFsRotateBtn');
+
+  if (fsClose && fsModal) {
+    fsClose.onclick = () => {
+      fsModal.classList.remove('open', 'is-landscape');
+    };
+  }
+  if (fsRotate && fsModal) {
+    fsRotate.onclick = () => fsModal.classList.toggle('is-landscape');
+  }
+
+  function openPhyloFullscreen(opts) {
+    if (!fsModal || !fsInner) return;
+    fsModal.classList.add('open');
+    renderPhyloWidget(fsInner, { ...opts, isFullscreen: true });
+  }
+
+  /* === RENDERER CLADOGRAMMA RADIALE (CON <foreignObject> PER STICKER 100% FUNZIONANTI) === */
   function renderPhyloWidget(container, opts = {}) {
     const scope = opts.scope || 'nazionale';
     const path = opts.path || [];
     const highlightSp = opts.highlightSp || null;
     const showScopeSwitcher = Boolean(opts.showScopeSwitcher);
+    const isFullscreen = Boolean(opts.isFullscreen);
 
     const pool = filterPoolByScope(scope);
     const seenSet = getSeenSet();
@@ -9287,10 +9382,12 @@ async function scanRadar() {
 
     container.innerHTML = '';
 
-    // Header + Scope Switcher (Nazionale / Regionale / Misteriosi)
     const head = document.createElement('div');
     head.className = 'wb-phylo-head';
     head.innerHTML = `<span style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.7;">Albero Evolutivo</span>`;
+
+    const actions = document.createElement('div');
+    actions.className = 'wb-phylo-actions';
 
     if (showScopeSwitcher) {
       const sw = document.createElement('div');
@@ -9307,11 +9404,22 @@ async function scanRadar() {
         b.onclick = () => renderPhyloWidget(container, { ...opts, scope: s.id, path: [] });
         sw.appendChild(b);
       });
-      head.appendChild(sw);
+      actions.appendChild(sw);
     }
+
+    if (!isFullscreen) {
+      const fsBtn = document.createElement('button');
+      fsBtn.type = 'button';
+      fsBtn.className = 'wb-phylo-fs-btn';
+      fsBtn.textContent = '⤢ Schermo intero';
+      fsBtn.onclick = () => openPhyloFullscreen({ ...opts, scope, path });
+      actions.appendChild(fsBtn);
+    }
+
+    head.appendChild(actions);
     container.appendChild(head);
 
-    // Breadcrumbs (Tutti gli uccelli / Ordine / Famiglia / Genere)
+    // Breadcrumbs
     const crumb = document.createElement('div');
     crumb.className = 'wb-phylo-crumb';
     const crumbItems = [{ label: 'Tutti gli uccelli', nextPath: [] }];
@@ -9345,7 +9453,6 @@ async function scanRadar() {
       return;
     }
 
-    // Raccoglie le foglie in ordine per assegnare gli angoli (da 180° sinistra a 0° destra)
     const leaves = [];
     (function collect(n) {
       if (!n.children || !n.children.length) leaves.push(n);
@@ -9357,7 +9464,6 @@ async function scanRadar() {
       lf._angle = nLeaves === 1 ? 90 : (180 - (i / (nLeaves - 1)) * 180);
     });
 
-    // Calcola l'angolo medio di ogni nodo interno e se contiene la specie evidenziata
     const hlSci = highlightSp ? normSci(highlightSp.sci) : '';
     (function computeInternal(n) {
       if (!n.children || !n.children.length) {
@@ -9372,9 +9478,8 @@ async function scanRadar() {
       n._isHl = n.children.some(c => c._isHl);
     })(tree);
 
-    // Coordinate polari SVG
     const cx = 340, cy = 355;
-    const rOuter = 215, rInner = 34;
+    const rOuter = 212, rInner = 34;
     const rForMya = (m) => rOuter - ((Math.min(maxMya, m) / maxMya) * (rOuter - rInner));
     const pt = (r, deg) => {
       const rad = (deg * Math.PI) / 180;
@@ -9383,7 +9488,6 @@ async function scanRadar() {
 
     let svg = `<svg viewBox="0 0 680 392" width="100%">`;
 
-    // Griglia concentrica MYA
     const ticks = maxMya >= 60 ? [0, 20, 40, 60, 80] : (maxMya >= 25 ? [0, 10, 20, 30, 40] : [0, 4, 8, 12]);
     ticks.filter(t => t <= maxMya).forEach(m => {
       const r = rForMya(m);
@@ -9393,7 +9497,6 @@ async function scanRadar() {
     });
     svg += `<text x="${cx}" y="${cy + 30}" text-anchor="middle" font-size="9" fill="currentColor" opacity="0.55" font-family="monospace" letter-spacing="1.2">MILIONI DI ANNI FA (STIME)</text>`;
 
-    // Disegna rami e archi di biforcazione
     (function drawBranches(n, parentMya) {
       const rNode = rForMya(n.mya);
       const rParent = rForMya(parentMya);
@@ -9404,11 +9507,9 @@ async function scanRadar() {
       const strokeOp = n._isHl ? 0.95 : (n.seen > 0 ? 0.78 : 0.18);
       const strokeW = n._isHl ? 2.4 : (n.seen > 0 ? 1.6 : 1);
 
-      // Segmento radiale dal genitore al nodo
       svg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${strokeCol}" stroke-opacity="${strokeOp}" stroke-width="${strokeW}" stroke-linecap="round"/>`;
 
       if (n.children && n.children.length) {
-        // Arco concentrico di biforcazione tra figlio più a sinistra e figlio più a destra
         const [ax1, ay1] = pt(rNode, n._maxA);
         const [ax2, ay2] = pt(rNode, n._minA);
         const largeArc = (n._maxA - n._minA) > 180 ? 1 : 0;
@@ -9417,7 +9518,6 @@ async function scanRadar() {
       }
     })(tree, maxMya);
 
-    // Disegna punte, sticker cliccabili ed etichette
     leaves.forEach((lf, idx) => {
       const [ex, ey] = pt(rOuter, lf._angle);
       const [sx, sy] = pt(rOuter + 14, lf._angle);
@@ -9425,16 +9525,18 @@ async function scanRadar() {
       const isLeft = lf._angle > 90;
       const rot = isLeft ? (180 - lf._angle) : -lf._angle;
       const anchor = isLeft ? 'end' : 'start';
-      const stickerUrl = getStickerSrc(lf.rep);
       const countTxt = level === 'species' ? '' : `${lf.seen}/${lf.total} `;
       const labelTxt = `${countTxt}${lf.label}`;
       const col = lf._isHl ? '#dc2626' : 'currentColor';
       const op = lf._isHl ? 1 : (lf.seen > 0 ? 0.92 : 0.42);
+      const imgHtml = (lf.rep && typeof buildStickerImgHTML === 'function')
+        ? buildStickerImgHTML(lf.rep, '', '')
+        : '';
 
       svg += `<g class="wb-phylo-node-hit" data-leaf-idx="${idx}">`;
       svg += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="${lf._isHl ? 3.5 : 2.5}" fill="${lf._isHl ? '#dc2626' : (lf.seen > 0 ? '#16a34a' : 'currentColor')}" fill-opacity="${lf.seen > 0 || lf._isHl ? 1 : 0.3}"/>`;
-      if (stickerUrl) {
-        svg += `<image href="${stickerUrl}" x="${(sx - 10).toFixed(1)}" y="${(sy - 10).toFixed(1)}" width="20" height="20" opacity="${lf.seen > 0 || lf._isHl ? 1 : 0.45}"/>`;
+      if (imgHtml) {
+        svg += `<foreignObject x="${(sx - 11).toFixed(1)}" y="${(sy - 11).toFixed(1)}" width="22" height="22"><div xmlns="http://www.w3.org/1999/xhtml" class="wb-phylo-fo-img" style="opacity:${lf.seen > 0 || lf._isHl ? 1 : 0.45};">${imgHtml}</div></foreignObject>`;
       }
       svg += `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" transform="rotate(${rot.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)})" font-size="8.5" font-weight="${lf._isHl || lf.seen > 0 ? 700 : 400}" fill="${col}" opacity="${op}" font-family="system-ui,sans-serif">${labelTxt}</text>`;
       svg += `</g>`;
@@ -9447,7 +9549,6 @@ async function scanRadar() {
     wrap.innerHTML = svg;
     container.appendChild(wrap);
 
-    // Click su qualsiasi sticker/ramo -> drill-down nel sottoalbero o apertura scheda specie
     wrap.querySelectorAll('.wb-phylo-node-hit').forEach(g => {
       g.onclick = () => {
         if (typeof playDexSfx === 'function') { try { playDexSfx('tick'); } catch (_) {} }
@@ -9456,26 +9557,59 @@ async function scanRadar() {
         if (lf.drillKey) {
           renderPhyloWidget(container, { ...opts, path: [...path, lf.drillKey] });
         } else if (lf.species && lf.species.code && typeof openStickerSheet === 'function') {
+          if (isFullscreen && fsModal) fsModal.classList.remove('open', 'is-landscape');
           openStickerSheet(lf.species.code, 'dex');
         }
       };
     });
 
-    // Footer esplicativo
     const foot = document.createElement('div');
     foot.className = 'wb-phylo-foot';
     foot.textContent = highlightSp
-      ? `Percorso evidenziato in rosso: ${highlightSp.it} (${getOrderOf(highlightSp)} › ${getFamilyOf(highlightSp)}). Tocca qualsiasi ramo o sticker per esplorare i sottoalberi.`
-      : `Tocca uno sticker o un ramo per aprire il sottoalbero di famiglia e generi (${pool.length} specie in questo BirdDex).`;
+      ? `Percorso in rosso: ${highlightSp.it} (${ORDER_LABELS[getOrderOf(highlightSp)] || getOrderOf(highlightSp)} › ${getFamilyOf(highlightSp)}).`
+      : `Tocca uno sticker o un ramo per aprire il sottoalbero (${pool.length} specie).`;
     container.appendChild(foot);
   }
 
-  /* =========================================================
-     4. AGGANCIO AUTOMATICO A:
-        - BIRDDEX (Nazionale / Regionale / Misteriosi)
-        - SCHEDA FULLSCREEN BIRDDEX
-        - SCHEDA FULLSCREEN SQUADRA
-     ========================================================= */
+  /* === SINGOLO RAMO CON ANTICHITA' (PER OGNI SCHEDA FULLSCREEN BIRDDEX) === */
+  function renderSingleBranchCard(host, sp) {
+    const ordKey = getOrderOf(sp);
+    const ordLabel = ORDER_LABELS[ordKey] || ordKey;
+    const mya = ORDER_MYA[ordKey] || 55;
+    const xPos = (m) => 20 + ((86 - m) / 86) * 280;
+    const xOrd = xPos(mya);
+    const xKpg = xPos(66);
+
+    host.innerHTML = `
+      <div class="wb-phylo-head" style="margin-bottom:6px;">
+        <span style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.7;">Antichità del lignaggio · ~${mya} MYA</span>
+        <button type="button" class="wb-phylo-fs-btn" id="wbSheetOpenTreeBtn">⤢ Apri albero</button>
+      </div>
+      <svg viewBox="0 0 320 64" width="100%" style="display:block;">
+        <line x1="20" y1="34" x2="300" y2="34" stroke="currentColor" stroke-opacity="0.2" stroke-width="2"/>
+        <line x1="${xKpg.toFixed(1)}" y1="14" x2="${xKpg.toFixed(1)}" y2="46" stroke="#dc2626" stroke-dasharray="3 3" stroke-width="1.2" opacity="0.7"/>
+        <text x="${xKpg.toFixed(1)}" y="11" text-anchor="middle" font-size="8" fill="#dc2626" font-family="monospace">66M (K-Pg)</text>
+        <path d="M 20 34 L ${xOrd.toFixed(1)} 34 Q ${(xOrd + 12).toFixed(1)} 22 ${(xOrd + 26).toFixed(1)} 22 L 300 22" fill="none" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="${xOrd.toFixed(1)}" cy="34" r="4.5" fill="#dc2626"/>
+        <circle cx="300" cy="22" r="4" fill="#16a34a"/>
+        <text x="20" y="56" font-size="8.5" fill="currentColor" opacity="0.55" font-family="monospace">86 MYA</text>
+        <text x="${xPos(40).toFixed(1)}" y="56" text-anchor="middle" font-size="8.5" fill="currentColor" opacity="0.55" font-family="monospace">40 MYA</text>
+        <text x="300" y="56" text-anchor="end" font-size="8.5" fill="currentColor" opacity="0.55" font-family="monospace">Oggi</text>
+      </svg>
+      <div class="wb-phylo-foot">Ordine <strong>${ordLabel}</strong> (${ordKey}) · Famiglia <strong>${getFamilyOf(sp)}</strong>: separato circa ${mya} milioni di anni fa.</div>
+    `;
+    const btn = host.querySelector('#wbSheetOpenTreeBtn');
+    if (btn) {
+      btn.onclick = () => openPhyloFullscreen({
+        scope: 'nazionale',
+        path: [ordKey],
+        highlightSp: sp,
+        showScopeSwitcher: false
+      });
+    }
+  }
+
+  /* === 4. POSIZIONA L'ALBERO IN CIMA AL BIRDDEX === */
   function refreshBirdDexTree() {
     const mainEl = document.querySelector('main');
     if (!mainEl) return;
@@ -9485,9 +9619,12 @@ async function scanRadar() {
       host.id = 'wbDexEvoNationalCard';
       host.className = 'wb-phylo-box';
       host.style.maxWidth = '720px';
-      mainEl.appendChild(host);
     } else {
       host.className = 'wb-phylo-box';
+    }
+    // Sposta sempre in CIMA a <main> (prima della lista specie)
+    if (mainEl.firstChild !== host) {
+      mainEl.insertBefore(host, mainEl.firstChild);
     }
     const activeTab = document.querySelector('.wb-nav-tab.is-active');
     const isDex = activeTab && activeTab.dataset.tab === 'birddex';
@@ -9503,55 +9640,58 @@ async function scanRadar() {
     }
   });
 
-  // Aggancio alla scheda fullscreen della SQUADRA (sostituisce il mini-grafico lineare)
-  const squadModal = document.getElementById('wbSquadModal');
-  if (squadModal) {
-    const sqObs = new MutationObserver(() => {
-      if (!squadModal.classList.contains('open')) return;
-      const sciTxt = document.getElementById('wbSqmSci')?.textContent?.trim();
-      const itTxt = document.getElementById('wbSqmName')?.textContent?.trim();
-      const host = document.getElementById('wbSqmEvoSvg');
-      if (!host || !sciTxt || sciTxt === '---') return;
-      const sp = getFullPool().find(s => normSci(s.sci) === normSci(sciTxt)) || { sci: sciTxt, it: itTxt };
-      renderPhyloWidget(host, {
-        scope: 'nazionale',
-        path: [getOrderOf(sp)], // Apre già sul sottoalbero del suo ordine con il percorso rosso
-        highlightSp: sp,
-        showScopeSwitcher: false
-      });
+  /* === 2. AGGANCIO PULITO ALLA SQUADRA (ZERO LOOP INFINITI) === */
+  const squadSciEl = document.getElementById('wbSqmSci');
+  let lastSquadSci = '';
+  function syncSquadPhylo() {
+    const squadModal = document.getElementById('wbSquadModal');
+    if (!squadModal || !squadModal.classList.contains('open')) { lastSquadSci = ''; return; }
+    const sciTxt = (squadSciEl?.textContent || '').trim();
+    if (!sciTxt || sciTxt === '---' || sciTxt === lastSquadSci) return;
+    lastSquadSci = sciTxt;
+    const itTxt = (document.getElementById('wbSqmName')?.textContent || '').trim();
+    const host = document.getElementById('wbSqmEvoSvg');
+    if (!host) return;
+    const sp = getFullPool().find(s => normSci(s.sci) === normSci(sciTxt)) || { sci: sciTxt, it: itTxt };
+    renderPhyloWidget(host, {
+      scope: 'nazionale',
+      path: [getOrderOf(sp)],
+      highlightSp: sp,
+      showScopeSwitcher: false
     });
-    sqObs.observe(squadModal, { attributes: true, subtree: true, childList: true, characterData: true });
+  }
+  if (squadSciEl) {
+    new MutationObserver(syncSquadPhylo).observe(squadSciEl, { childList: true, characterData: true, subtree: true });
+  }
+  const squadModalEl = document.getElementById('wbSquadModal');
+  if (squadModalEl) {
+    new MutationObserver(syncSquadPhylo).observe(squadModalEl, { attributes: true, attributeFilter: ['class'] });
   }
 
-  // Aggancio a OGNI scheda fullscreen del BIRDDEX (#stickerSheetBackdrop)
-  const dexSheet = document.getElementById('stickerSheetBackdrop');
-  if (dexSheet) {
-    let lastSheetSci = '';
-    const dexObs = new MutationObserver(() => {
-      const isOpen = dexSheet.style.display !== 'none' && !dexSheet.classList.contains('hidden');
-      if (!isOpen) { lastSheetSci = ''; return; }
-      const text = dexSheet.textContent || '';
-      const sp = getFullPool().find(s => s.sci && text.includes(s.sci));
-      if (!sp || normSci(sp.sci) === lastSheetSci) return;
-      lastSheetSci = normSci(sp.sci);
+  /* === 3. AGGANCIO DIRETTO ALLE SCHEDE FULLSCREEN DEL BIRDDEX === */
+  function injectBranchIntoDexSheet(sp) {
+    const dexSheet = document.getElementById('stickerSheetBackdrop');
+    if (!dexSheet || !sp) return;
+    const scrollBody = dexSheet.querySelector('.overflow-y-auto, [id*="Body"], [id*="Content"]') || dexSheet.firstElementChild;
+    if (!scrollBody) return;
+    let host = document.getElementById('wbDexSheetPhyloHost');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'wbDexSheetPhyloHost';
+      host.className = 'wb-phylo-box';
+      scrollBody.appendChild(host);
+    }
+    renderSingleBranchCard(host, sp);
+  }
 
-      const scrollBody = dexSheet.querySelector('.overflow-y-auto, [id*="Body"], [id*="Content"]') || dexSheet.firstElementChild;
-      if (!scrollBody) return;
-      let host = document.getElementById('wbDexSheetPhyloHost');
-      if (!host) {
-        host = document.createElement('div');
-        host.id = 'wbDexSheetPhyloHost';
-        host.className = 'wb-phylo-box';
-        scrollBody.appendChild(host);
-      }
-      renderPhyloWidget(host, {
-        scope: 'nazionale',
-        path: [getOrderOf(sp)],
-        highlightSp: sp,
-        showScopeSwitcher: false
-      });
-    });
-    dexObs.observe(dexSheet, { attributes: true, subtree: true, childList: true });
+  if (typeof window.openStickerSheet === 'function') {
+    const origOpen = window.openStickerSheet;
+    window.openStickerSheet = function(code, ...rest) {
+      const res = origOpen.apply(this, [code, ...rest]);
+      const sp = getFullPool().find(s => s.code === code);
+      if (sp) setTimeout(() => injectBranchIntoDexSheet(sp), 60);
+      return res;
+    };
   }
 })();
 </script>
