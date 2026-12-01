@@ -6688,38 +6688,38 @@ async function scanRadar() {
     color: #181817;
     border-color: #181817;
   }
-  /* Pin Aufugo (specie fuori BirdDex con cerchio rosso e asterisco) */
-  .wb-aufugo-pin {
+.wb-aufugo-wrap {
     position: relative;
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: #ffffff;
-    border: 2px solid #181817;
-    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+    width: 52px;
+    height: 52px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 11px;
-    font-weight: 800;
-    color: #181817;
+  }
+  .wb-aufugo-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.35));
   }
   .wb-aufugo-badge {
     position: absolute;
-    top: -5px;
-    right: -5px;
-    width: 16px;
-    height: 16px;
+    top: -2px;
+    right: -2px;
+    z-index: 4;
+    width: 17px;
+    height: 17px;
     border-radius: 50%;
     background: #dc2626;
     color: #ffffff;
     border: 1.5px solid #ffffff;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 900;
     line-height: 1;
     display: flex;
     align-items: center;
     justify-content: center;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
   }
 </style>
 
@@ -6921,15 +6921,23 @@ async function scanRadar() {
     return null;
   }
 
-  function createStickerIcon(sp, fallbackName = '') {
+   function createStickerIcon(sp, fallbackName = '', fallbackSci = '', fallbackCode = '') {
     if (sp && typeof buildStickerImgHTML === 'function') {
       const html = `<div class="wb-sticker-pin">${buildStickerImgHTML(sp, '', '')}</div>`;
       return L.divIcon({ html, className: '', iconSize: [52, 52], iconAnchor: [26, 26], popupAnchor: [0, -24] });
     }
-    // Specie fuori BirdDex (aufugo / esotico) -> pin con cerchio rosso e asterisco *
-    const initials = (fallbackName || '?').trim().slice(0, 2).toUpperCase();
-    const html = `<div class="wb-aufugo-pin">${initials}<span class="wb-aufugo-badge">*</span></div>`;
-    return L.divIcon({ html, className: '', iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -18] });
+    // Aufugo fuori BirdDex: pesca comunque lo sticker dalla libreria completa + bollino rosso *
+    const syntheticSp = {
+      sci: fallbackSci || fallbackName || '',
+      it: fallbackName || fallbackSci || 'Aufugo',
+      en: fallbackName || '',
+      code: fallbackCode || ''
+    };
+    const imgHtml = (typeof buildStickerImgHTML === 'function')
+      ? buildStickerImgHTML(syntheticSp, '', '')
+      : `<div style="width:32px;height:32px;border-radius:50%;background:#fff;border:2px solid #181817;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;">${(fallbackName || '?').slice(0, 2).toUpperCase()}</div>`;
+    const html = `<div class="wb-aufugo-wrap">${imgHtml}<span class="wb-aufugo-badge">*</span></div>`;
+    return L.divIcon({ html, className: '', iconSize: [52, 52], iconAnchor: [26, 26], popupAnchor: [0, -24] });
   }
   function buildPopupHtml(sp, title, loc, date, count) {
     const openBtn = sp && sp.code
@@ -7018,7 +7026,7 @@ async function scanRadar() {
     const bounds = [];
     lifers.forEach(item => {
       const sp = findSpeciesBySci(item.sci);
-      const m = L.marker([item.lat, item.lon], { icon: createStickerIcon(sp) })
+      const m = L.marker([item.lat, item.lon], { icon: createStickerIcon(sp, item.sci, item.sci, '') })
         .bindPopup(buildPopupHtml(sp, item.sci, item.loc, item.date, item.count));
       markersLayer.addLayer(m);
       bounds.push([item.lat, item.lon]);
@@ -7235,7 +7243,7 @@ async function scanRadar() {
       const bounds = [];
       obs.forEach(o => {
         const sp = findSpeciesBySci(o.sciName);
-        const m = L.marker([o.lat, o.lng], { icon: createStickerIcon(sp) })
+        const m = L.marker([o.lat, o.lng], { icon: createStickerIcon(sp, o.comName, o.sciName, o.speciesCode) })
           .bindPopup(buildPopupHtml(sp, o.comName, o.locName, o.obsDt, o.howMany));
         markersLayer.addLayer(m);
         bounds.push([o.lat, o.lng]);
@@ -7341,7 +7349,9 @@ async function scanRadar() {
   const extraViews = {
     radar: document.getElementById('wbViewRadar'),
     radio: document.getElementById('wbViewRadio'),
-    mappa: document.getElementById('wbViewMappa')
+    mappa: document.getElementById('wbViewMappa'),
+    squadra: document.getElementById('wbViewSquadra'),
+    medaglie: document.getElementById('wbViewMedaglie')
   };
   if (mainEl && mainEl.parentNode) {
     Object.values(extraViews).forEach(v => {
@@ -7437,7 +7447,9 @@ async function scanRadar() {
       { id: 'radar',   label: 'Radar' },
       { id: 'scanner', label: 'Scanner' },
       { id: 'radio',   label: 'Radio' },
-      { id: 'mappa',   label: 'Mappa' }
+      { id: 'mappa',   label: 'Mappa' },
+      { id: 'squadra',  label: 'Squadra' },
+      { id: 'medaglie', label: 'Medaglie' }
     ];
 
     function updateHeaderHeightVar() {
@@ -7858,6 +7870,643 @@ async function scanRadar() {
     };
   }
   if (rescanBtn) rescanBtn.onclick = () => { if (isRadioOn) scanLocation(true); };
+})();
+</script>
+<!-- === SEZIONI SQUADRA & MEDAGLIE === -->
+<style>
+  #wbViewSquadra, #wbViewMedaglie { max-width: 680px; }
+
+  /* Griglia 6 cerchi Squadra */
+  .wb-squad-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px 12px;
+    margin-top: 16px;
+  }
+  .wb-squad-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .wb-squad-circle {
+    position: relative;
+    width: 92px;
+    height: 92px;
+    border-radius: 50%;
+    border: 2px solid rgba(24, 24, 23, 0.16);
+    background: rgba(24, 24, 23, 0.03);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+  .wb-squad-circle.is-empty {
+    border-style: dashed;
+    opacity: 0.55;
+  }
+  .wb-squad-circle.is-next-empty {
+    border-style: dashed;
+    border-color: #181817;
+    opacity: 0.9;
+  }
+  [data-theme="dark"] .wb-squad-circle {
+    border-color: rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.04);
+  }
+  [data-theme="dark"] .wb-squad-circle.is-next-empty { border-color: #f5f5f2; }
+
+  .wb-squad-num {
+    position: absolute;
+    top: -4px;
+    left: -4px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #181817;
+    color: #f5f5f2;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  [data-theme="dark"] .wb-squad-num { background: #f5f5f2; color: #181817; }
+
+  .wb-squad-sprite {
+    width: 72px;
+    height: 72px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: wbProbHop 2.3s ease-in-out infinite;
+    animation-delay: var(--hop-delay, 0s);
+  }
+  .wb-squad-sprite img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.2));
+  }
+  .wb-squad-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-align: center;
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Picker Life List */
+  .wb-squad-picker-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 1240;
+    background: rgba(0, 0, 0, 0.55);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .wb-squad-picker-bg.open { display: flex; }
+  .wb-squad-picker {
+    width: 100%;
+    max-width: 560px;
+    max-height: 78dvh;
+    background: var(--bg, #ffffff);
+    color: inherit;
+    border-radius: 22px 22px 0 0;
+    padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  [data-theme="dark"] .wb-squad-picker { background: #181817; }
+  .wb-squad-picker-list {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .wb-squad-pick-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    border: 1px solid rgba(24, 24, 23, 0.1);
+    cursor: pointer;
+  }
+  [data-theme="dark"] .wb-squad-pick-row { border-color: rgba(255, 255, 255, 0.12); }
+  .wb-squad-pick-row img { width: 38px; height: 38px; object-fit: contain; }
+
+  /* Scheda Fullscreen Membro Squadra */
+  #wbSquadModal {
+    position: fixed;
+    inset: 0;
+    z-index: 1260;
+    background: var(--bg, #ffffff);
+    color: inherit;
+    display: none;
+    flex-direction: column;
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+  #wbSquadModal.open { display: flex; }
+  [data-theme="dark"] #wbSquadModal { background: #121211; }
+
+  .wb-sqm-inner {
+    width: 100%;
+    max-width: 540px;
+    margin: 0 auto;
+    padding: 0 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    flex: 1;
+  }
+  .wb-sqm-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .wb-sqm-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 6px;
+    padding: 8px 0;
+  }
+  .wb-sqm-sprite {
+    width: 136px;
+    height: 136px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .wb-sqm-sprite img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.22));
+  }
+  .wb-sqm-info-card {
+    border: 1px solid rgba(24, 24, 23, 0.12);
+    border-radius: 16px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+  }
+  [data-theme="dark"] .wb-sqm-info-card { border-color: rgba(255, 255, 255, 0.14); }
+  #wbSquadMiniMap {
+    width: 100%;
+    height: 170px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgba(24, 24, 23, 0.14);
+  }
+  #wbSquadMiniMap .leaflet-tile-pane { filter: grayscale(85%) contrast(95%) brightness(103%); }
+  [data-theme="dark"] #wbSquadMiniMap .leaflet-tile-pane { filter: grayscale(100%) invert(92%) contrast(90%); }
+
+  .wb-sqm-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: auto;
+  }
+  .wb-sqm-btn {
+    flex: 1;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(24, 24, 23, 0.18);
+    background: transparent;
+    color: inherit;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .wb-sqm-btn.danger { color: #dc2626; border-color: rgba(220, 38, 38, 0.4); }
+  .wb-sqm-order-bar {
+    display: none;
+    gap: 8px;
+    justify-content: center;
+    padding: 8px;
+    border-radius: 12px;
+    background: rgba(24, 24, 23, 0.05);
+  }
+  .wb-sqm-order-bar.open { display: flex; }
+  [data-theme="dark"] .wb-sqm-order-bar { background: rgba(255, 255, 255, 0.07); }
+</style>
+
+<!-- Vista SQUADRA -->
+<section id="wbViewSquadra" class="wb-extra-view">
+  <div class="wb-card-panel">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;">
+      <h2 style="font-size:18px;font-weight:800;margin:0;">La tua Squadra</h2>
+      <span id="wbSquadCount" style="font-size:12px;opacity:.65;font-family:monospace;">0 / 6</span>
+    </div>
+    <p style="font-size:12px;opacity:.7;margin:4px 0 0;">Scegli fino a 6 specie dalla tua Life List. Tocca un membro per scheda, verso e posizione.</p>
+    <div id="wbSquadGrid" class="wb-squad-grid"></div>
+  </div>
+</section>
+
+<!-- Vista MEDAGLIE (vuota per ora) -->
+<section id="wbViewMedaglie" class="wb-extra-view">
+  <div class="wb-card-panel">
+    <h2 style="font-size:18px;font-weight:800;margin:0 0 6px;">Medaglie</h2>
+    <p style="font-size:13px;opacity:.7;margin:0;">Sezione pronta per il tuo medagliere personalizzato.</p>
+  </div>
+</section>
+
+<!-- Picker Life List -->
+<div id="wbSquadPickerBg" class="wb-squad-picker-bg">
+  <div class="wb-squad-picker">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="font-size:15px;">Aggiungi dalla Life List</strong>
+      <button id="wbSquadPickerClose" type="button" class="wb-map-pill">Chiudi</button>
+    </div>
+    <input id="wbSquadPickerSearch" type="text" class="wb-map-input" placeholder="Filtra le tue specie..." autocomplete="off" />
+    <div id="wbSquadPickerList" class="wb-squad-picker-list"></div>
+  </div>
+</div>
+
+<!-- Scheda Fullscreen Membro Squadra -->
+<div id="wbSquadModal">
+  <div class="wb-sqm-inner" id="wbSquadSwipeArea">
+    <div class="wb-sqm-top">
+      <button id="wbSqmPrev" type="button" class="wb-map-pill">‹ Prec</button>
+      <span id="wbSqmPosLabel" style="font-size:12px;font-weight:800;font-family:monospace;">1 / 6</span>
+      <button id="wbSqmNext" type="button" class="wb-map-pill">Succ ›</button>
+      <button id="wbSqmClose" type="button" class="wb-map-pill active">Chiudi</button>
+    </div>
+
+    <div class="wb-sqm-hero">
+      <div id="wbSqmSprite" class="wb-sqm-sprite"></div>
+      <h2 id="wbSqmName" style="font-size:22px;font-weight:800;margin:0;">---</h2>
+      <div id="wbSqmSci" style="font-size:13px;font-style:italic;opacity:.7;">---</div>
+      <button id="wbSqmPlayCall" type="button" class="wb-map-pill" style="margin-top:4px;">♪ Riproduci verso (iNaturalist)</button>
+    </div>
+
+    <div class="wb-sqm-info-card">
+      <div><strong>Data avvistamento:</strong> <span id="wbSqmDate">---</span></div>
+      <div><strong>Luogo:</strong> <span id="wbSqmLoc">---</span></div>
+    </div>
+
+    <div id="wbSquadMiniMap"></div>
+
+    <div id="wbSqmOrderBar" class="wb-sqm-order-bar"></div>
+
+    <div class="wb-sqm-actions">
+      <button id="wbSqmOrderBtn" type="button" class="wb-sqm-btn">⇄ Ordina</button>
+      <button id="wbSqmRemoveBtn" type="button" class="wb-sqm-btn danger">✕ Rimuovi</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function initWatchBirdingSquadra() {
+  const SQUAD_STORAGE_KEY = 'wb_squadra_v1';
+  const gridEl = document.getElementById('wbSquadGrid');
+  const countEl = document.getElementById('wbSquadCount');
+  const pickerBg = document.getElementById('wbSquadPickerBg');
+  const pickerClose = document.getElementById('wbSquadPickerClose');
+  const pickerSearch = document.getElementById('wbSquadPickerSearch');
+  const pickerList = document.getElementById('wbSquadPickerList');
+
+  const modal = document.getElementById('wbSquadModal');
+  const swipeArea = document.getElementById('wbSquadSwipeArea');
+  const sqmClose = document.getElementById('wbSqmClose');
+  const sqmPrev = document.getElementById('wbSqmPrev');
+  const sqmNext = document.getElementById('wbSqmNext');
+  const sqmPosLabel = document.getElementById('wbSqmPosLabel');
+  const sqmSprite = document.getElementById('wbSqmSprite');
+  const sqmName = document.getElementById('wbSqmName');
+  const sqmSci = document.getElementById('wbSqmSci');
+  const sqmDate = document.getElementById('wbSqmDate');
+  const sqmLoc = document.getElementById('wbSqmLoc');
+  const sqmPlayCall = document.getElementById('wbSqmPlayCall');
+  const sqmOrderBtn = document.getElementById('wbSqmOrderBtn');
+  const sqmOrderBar = document.getElementById('wbSqmOrderBar');
+  const sqmRemoveBtn = document.getElementById('wbSqmRemoveBtn');
+  const miniMapEl = document.getElementById('wbSquadMiniMap');
+
+  if (!gridEl) return;
+
+  let team = [];
+  let activeIdx = 0;
+  let miniMap = null;
+  let miniMarker = null;
+  const callAudio = new Audio();
+  const inatAudioCache = new Map();
+
+  function playTick() {
+    if (typeof playDexSfx === 'function') {
+      try { playDexSfx('tick'); } catch (_) {}
+    }
+  }
+
+  function normSci(s) {
+    return (s || '').toLowerCase().trim().split(/\s+/).slice(0, 2).join(' ');
+  }
+
+  function getPool() {
+    if (typeof ALL_EMBEDDED_DEX !== 'undefined' && ALL_EMBEDDED_DEX.length) return ALL_EMBEDDED_DEX;
+    if (typeof SPECIES_DB !== 'undefined' && SPECIES_DB.length) return SPECIES_DB;
+    return [];
+  }
+
+  function findSp(sci) {
+    const k = normSci(sci);
+    if (typeof DEX_BY_SCI !== 'undefined' && DEX_BY_SCI.has(k)) return DEX_BY_SCI.get(k);
+    return getPool().find(s => normSci(s.sci) === k) || { sci, it: sci, en: sci, code: '' };
+  }
+
+  function getLifeListEntries() {
+    const bySci = new Map();
+    // 1. Dati con coordinate/data dal CSV eBird
+    try {
+      const box = JSON.parse(localStorage.getItem('wb_box_lifers_geo_v1') || '[]');
+      box.forEach(item => {
+        const k = normSci(item.sci);
+        if (!k) return;
+        const sp = findSp(item.sci);
+        bySci.set(k, {
+          sci: sp.sci || item.sci,
+          it: sp.it || item.sci,
+          lat: item.lat,
+          lon: item.lon,
+          loc: item.loc || '',
+          date: item.date || ''
+        });
+      });
+    } catch (_) {}
+
+    // 2. Eventuali specie presenti in state.lifeListSci senza coordinate
+    if (typeof state !== 'undefined' && state.lifeListSci) {
+      state.lifeListSci.forEach(s => {
+        const k = normSci(s);
+        if (!k || bySci.has(k)) return;
+        const sp = findSp(s);
+        bySci.set(k, { sci: sp.sci || s, it: sp.it || s, lat: null, lon: null, loc: '', date: '' });
+      });
+    }
+    return Array.from(bySci.values()).sort((a, b) => a.it.localeCompare(b.it));
+  }
+
+  function loadTeam() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SQUAD_STORAGE_KEY) || '[]');
+      team = Array.isArray(raw) ? raw.filter(Boolean).slice(0, 6) : [];
+    } catch (_) {
+      team = [];
+    }
+  }
+
+  function saveTeam() {
+    team = team.filter(Boolean).slice(0, 6); // Compatta sempre: nessuno spazio vuoto in mezzo
+    localStorage.setItem(SQUAD_STORAGE_KEY, JSON.stringify(team));
+  }
+
+  function renderTeamGrid() {
+    gridEl.innerHTML = '';
+    if (countEl) countEl.textContent = `${team.length} / 6`;
+
+    for (let i = 0; i < 6; i++) {
+      const member = team[i];
+      const slot = document.createElement('div');
+      slot.className = 'wb-squad-slot';
+
+      if (member) {
+        const sp = findSp(member.sci);
+        const imgHtml = typeof buildStickerImgHTML === 'function'
+          ? buildStickerImgHTML(sp, '', '')
+          : `<span>${(sp.it || '?').slice(0, 2)}</span>`;
+
+        slot.innerHTML = `
+          <div class="wb-squad-circle">
+            <span class="wb-squad-num">${i + 1}</span>
+            <div class="wb-squad-sprite" style="--hop-delay:${(i * 0.35).toFixed(2)}s">${imgHtml}</div>
+          </div>
+          <div class="wb-squad-label">${sp.it}</div>
+        `;
+        slot.onclick = () => openMemberModal(i);
+      } else {
+        const isNext = i === team.length;
+        slot.innerHTML = `
+          <div class="wb-squad-circle ${isNext ? 'is-next-empty' : 'is-empty'}">
+            <span class="wb-squad-num">${i + 1}</span>
+            <span style="font-size:26px;font-weight:300;opacity:.6;">+</span>
+          </div>
+          <div class="wb-squad-label" style="opacity:.5;">${isNext ? 'Aggiungi' : 'Vuoto'}</div>
+        `;
+        slot.onclick = () => {
+          if (team.length < 6) openPicker();
+        };
+      }
+      gridEl.appendChild(slot);
+    }
+  }
+
+  /* === PICKER LIFE LIST === */
+  function renderPickerList(filter = '') {
+    const q = filter.trim().toLowerCase();
+    const inTeam = new Set(team.map(m => normSci(m.sci)));
+    const entries = getLifeListEntries().filter(e =>
+      !inTeam.has(normSci(e.sci)) &&
+      (!q || e.it.toLowerCase().includes(q) || e.sci.toLowerCase().includes(q))
+    );
+
+    pickerList.innerHTML = '';
+    if (!entries.length) {
+      pickerList.innerHTML = '<div style="padding:14px;text-align:center;font-size:12px;opacity:.65;">Nessuna specie disponibile. Carica prima il tuo MyEBirdData.csv dal tasto eBird.</div>';
+      return;
+    }
+
+    entries.slice(0, 80).forEach(entry => {
+      const sp = findSp(entry.sci);
+      const row = document.createElement('div');
+      row.className = 'wb-squad-pick-row';
+      const imgHtml = typeof buildStickerImgHTML === 'function' ? buildStickerImgHTML(sp, '', '') : '';
+      row.innerHTML = `
+        ${imgHtml}
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:700;font-size:13px;">${sp.it}</div>
+          <div style="font-size:11px;opacity:.65;font-style:italic;">${sp.sci}${entry.date ? ' · ' + entry.date : ''}</div>
+        </div>
+      `;
+      row.onclick = () => {
+        playTick();
+        team.push(entry);
+        saveTeam();
+        renderTeamGrid();
+        pickerBg.classList.remove('open');
+      };
+      pickerList.appendChild(row);
+    });
+  }
+
+  function openPicker() {
+    playTick();
+    pickerSearch.value = '';
+    renderPickerList('');
+    pickerBg.classList.add('open');
+  }
+  if (pickerClose) pickerClose.onclick = () => pickerBg.classList.remove('open');
+  if (pickerSearch) pickerSearch.oninput = () => renderPickerList(pickerSearch.value);
+
+  /* === AUDIO INATURALIST === */
+  async function playInatCall(sci) {
+    callAudio.pause();
+    const key = normSci(sci);
+    if (!key) return;
+    sqmPlayCall.textContent = '♪ Caricamento verso...';
+    try {
+      let url = inatAudioCache.get(key);
+      if (!url) {
+        const res = await fetch(`https://api.inaturalist.org/v1/observations?taxon_name=${encodeURIComponent(sci)}&sounds=true&per_page=1`);
+        if (res.ok) {
+          const data = await res.json();
+          url = data?.results?.[0]?.sounds?.[0]?.file_url || '';
+          if (url) inatAudioCache.set(key, url);
+        }
+      }
+      if (!url) {
+        sqmPlayCall.textContent = '♪ Verso non disponibile';
+        return;
+      }
+      callAudio.src = url;
+      await callAudio.play();
+      sqmPlayCall.textContent = '♪ Verso in riproduzione...';
+      callAudio.onended = () => { sqmPlayCall.textContent = '♪ Riproduci verso (iNaturalist)'; };
+    } catch (_) {
+      sqmPlayCall.textContent = '♪ Riproduci verso (iNaturalist)';
+    }
+  }
+
+  /* === SCHEDA FULLSCREEN + MINIMAPPA + SWIPE === */
+  function renderMemberModal() {
+    const member = team[activeIdx];
+    if (!member) { closeMemberModal(); return; }
+    const sp = findSp(member.sci);
+
+    // Aggiorna eventuali metadati freschi dalla Life List
+    const fresh = getLifeListEntries().find(e => normSci(e.sci) === normSci(member.sci)) || member;
+
+    sqmPosLabel.textContent = `${activeIdx + 1} / ${team.length}`;
+    sqmSprite.innerHTML = typeof buildStickerImgHTML === 'function' ? buildStickerImgHTML(sp, '', '') : '';
+    sqmName.textContent = sp.it;
+    sqmSci.textContent = sp.sci;
+    sqmDate.textContent = fresh.date || 'Non registrata';
+    sqmLoc.textContent = fresh.loc || 'Coordinate non presenti nel CSV';
+    sqmOrderBar.classList.remove('open');
+
+    // Minimappa Leaflet
+    if (typeof L !== 'undefined' && typeof fresh.lat === 'number' && typeof fresh.lon === 'number') {
+      miniMapEl.style.display = 'block';
+      if (!miniMap) {
+        miniMap = L.map('wbSquadMiniMap', { zoomControl: false, attributionControl: false });
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(miniMap);
+      }
+      if (miniMarker) miniMap.removeLayer(miniMarker);
+      miniMap.setView([fresh.lat, fresh.lon], 11);
+      miniMarker = L.marker([fresh.lat, fresh.lon], {
+        icon: L.divIcon({
+          html: `<div class="wb-sticker-pin" style="width:42px;height:42px;">${typeof buildStickerImgHTML === 'function' ? buildStickerImgHTML(sp, '', '') : ''}</div>`,
+          className: '',
+          iconSize: [42, 42],
+          iconAnchor: [21, 21]
+        })
+      }).addTo(miniMap);
+      setTimeout(() => miniMap.invalidateSize(), 120);
+    } else {
+      miniMapEl.style.display = 'none';
+    }
+
+    playInatCall(sp.sci);
+  }
+
+  function openMemberModal(idx) {
+    activeIdx = idx;
+    modal.classList.add('open');
+    renderMemberModal();
+  }
+
+  function closeMemberModal() {
+    callAudio.pause();
+    modal.classList.remove('open');
+  }
+
+  function stepMember(delta) {
+    if (team.length < 2) return;
+    playTick();
+    activeIdx = (activeIdx + delta + team.length) % team.length;
+    renderMemberModal();
+  }
+
+  if (sqmClose) sqmClose.onclick = closeMemberModal;
+  if (sqmPrev) sqmPrev.onclick = () => stepMember(-1);
+  if (sqmNext) sqmNext.onclick = () => stepMember(1);
+  if (sqmPlayCall) sqmPlayCall.onclick = () => {
+    if (team[activeIdx]) playInatCall(team[activeIdx].sci);
+  };
+
+  // Swipe orizzontale nella scheda fullscreen
+  let touchStartX = 0;
+  if (swipeArea) {
+    swipeArea.addEventListener('touchstart', (e) => {
+      if (e.touches[0]) touchStartX = e.touches[0].clientX;
+    }, { passive: true });
+    swipeArea.addEventListener('touchend', (e) => {
+      if (!e.changedTouches[0]) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(dx) > 50) stepMember(dx < 0 ? 1 : -1);
+    }, { passive: true });
+  }
+
+  // Rimuovi (compatta automaticamente gli slot verso il primo)
+  if (sqmRemoveBtn) {
+    sqmRemoveBtn.onclick = () => {
+      playTick();
+      team.splice(activeIdx, 1);
+      saveTeam();
+      renderTeamGrid();
+      closeMemberModal();
+    };
+  }
+
+  // Ordina (sposta lo slot in una posizione 1..team.length senza lasciare buchi)
+  if (sqmOrderBtn) {
+    sqmOrderBtn.onclick = () => {
+      playTick();
+      sqmOrderBar.innerHTML = '';
+      for (let pos = 0; pos < team.length; pos++) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'wb-map-pill' + (pos === activeIdx ? ' active' : '');
+        b.textContent = `Slot ${pos + 1}`;
+        b.onclick = () => {
+          playTick();
+          const [moved] = team.splice(activeIdx, 1);
+          team.splice(pos, 0, moved);
+          activeIdx = pos;
+          saveTeam();
+          renderTeamGrid();
+          renderMemberModal();
+        };
+        sqmOrderBar.appendChild(b);
+      }
+      sqmOrderBar.classList.toggle('open');
+    };
+  }
+
+  loadTeam();
+  renderTeamGrid();
 })();
 </script>
 </body>
