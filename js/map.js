@@ -63,17 +63,50 @@
     return L.divIcon({ html, className: '', iconSize: [52, 52], iconAnchor: [26, 26], popupAnchor: [0, -24] });
   }
 
-  function buildPopupHtml(sp, title, loc, date, count) {
-    const openBtn = sp && sp.code
-      ? `<button type="button" onclick="window.openStickerSheet && window.openStickerSheet('${sp.code}','dex')" style="margin-top:6px;padding:5px 10px;border-radius:999px;border:none;background:#181817;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">Apri nel BirdDex</button>`
+  function haversineKm(lat1, lon1, lat2, lon2) {
+    const toRad = d => (d * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function buildExternalMapsUrl(lat, lon) {
+    const ua = navigator.userAgent || '';
+    const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+    const coords = `${Number(lat).toFixed(6)},${Number(lon).toFixed(6)}`;
+    return isIOS
+      ? `https://maps.apple.com/?daddr=${coords}`
+      : `https://www.google.com/maps/dir/?api=1&destination=${coords}`;
+  }
+
+  function buildPopupHtml(sp, title, loc, date, count, lat, lon, extraBadge = '') {
+    const hasCoords = lat !== undefined && lat !== null && lon !== undefined && lon !== null &&
+      Number.isFinite(Number(lat)) && Number.isFinite(Number(lon));
+    const nLat = hasCoords ? Number(lat) : NaN;
+    const nLon = hasCoords ? Number(lon) : NaN;
+    const distKm = hasCoords ? haversineKm(userPos.lat, userPos.lon, nLat, nLon) : NaN;
+    const distStr = Number.isFinite(distKm)
+      ? (distKm < 1 ? `${Math.round(distKm * 1000)} m da te` : `${distKm.toFixed(1)} km da te`)
       : '';
+
+    const openBtn = sp && sp.code
+      ? `<button type="button" onclick="window.openStickerSheet && window.openStickerSheet('${sp.code}','dex')" style="padding:5px 10px;border-radius:999px;border:none;background:#181817;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">Apri nel BirdDex</button>`
+      : '';
+    const mapsBtn = hasCoords
+      ? `<a href="${buildExternalMapsUrl(nLat, nLon)}" target="_blank" rel="noopener noreferrer" style="padding:5px 10px;border-radius:999px;border:1px solid #181817;background:#fff;color:#181817;font-size:11px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">🗺️ Apri su Maps</a>`
+      : '';
+
     return `
-      <div style="font-family:system-ui,sans-serif;min-width:150px;">
+      <div style="font-family:system-ui,sans-serif;min-width:170px;">
+        ${extraBadge ? `<div style="font-size:10px;font-weight:800;color:#15803d;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px;">${extraBadge}</div>` : ''}
         <div style="font-weight:700;font-size:13px;">${sp ? sp.it : title}</div>
         <div style="font-size:11px;font-style:italic;opacity:.7;">${sp ? sp.sci : ''}</div>
         <div style="font-size:11px;margin-top:4px;">📍 ${loc || 'Località sconosciuta'}</div>
+        ${distStr ? `<div style="font-size:11px;opacity:.85;">📏 ${distStr}</div>` : ''}
         <div style="font-size:11px;opacity:.8;">📅 ${date || ''}${count ? ` · ${count} ind.` : ''}</div>
-        ${openBtn}
+        ${(openBtn || mapsBtn) ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${openBtn}${mapsBtn}</div>` : ''}
       </div>
     `;
   }
@@ -143,7 +176,7 @@
     lifers.forEach(item => {
       const sp = findSpeciesBySci(item.sci);
       const m = L.marker([item.lat, item.lon], { icon: createStickerIcon(sp, item.sci, item.sci, '') })
-        .bindPopup(buildPopupHtml(sp, item.sci, item.loc, item.date, item.count));
+        .bindPopup(buildPopupHtml(sp, item.sci, item.loc, item.date, item.count, item.lat, item.lon));
       markersLayer.addLayer(m);
       bounds.push([item.lat, item.lon]);
     });
@@ -204,7 +237,7 @@
 
         obs.forEach(o => {
           const m = L.marker([o.lat, o.lng], { icon: createStickerIcon(selectedSpecies) })
-            .bindPopup(buildPopupHtml(selectedSpecies, o.comName, o.locName, o.obsDt, o.howMany));
+            .bindPopup(buildPopupHtml(selectedSpecies, o.comName, o.locName, o.obsDt, o.howMany, o.lat, o.lng));
           markersLayer.addLayer(m);
           bounds.push([o.lat, o.lng]);
         });
@@ -221,7 +254,7 @@
         obs.forEach(o => {
           if (typeof o.decimalLatitude !== 'number' || typeof o.decimalLongitude !== 'number') return;
           const m = L.marker([o.decimalLatitude, o.decimalLongitude], { icon: createStickerIcon(selectedSpecies) })
-            .bindPopup(buildPopupHtml(selectedSpecies, selectedSpecies.it, o.locality || o.stateProvince || 'Italia', (o.eventDate || '').slice(0, 10), o.individualCount));
+            .bindPopup(buildPopupHtml(selectedSpecies, selectedSpecies.it, o.locality || o.stateProvince || 'Italia', (o.eventDate || '').slice(0, 10), o.individualCount, o.decimalLatitude, o.decimalLongitude));
           markersLayer.addLayer(m);
           bounds.push([o.decimalLatitude, o.decimalLongitude]);
         });
@@ -311,7 +344,7 @@
       obs.forEach(o => {
         const sp = findSpeciesBySci(o.sciName);
         const m = L.marker([o.lat, o.lng], { icon: createStickerIcon(sp, o.comName, o.sciName, o.speciesCode) })
-          .bindPopup(buildPopupHtml(sp, o.comName, o.locName, o.obsDt, o.howMany));
+          .bindPopup(buildPopupHtml(sp, o.comName, o.locName, o.obsDt, o.howMany, o.lat, o.lng));
         markersLayer.addLayer(m);
         bounds.push([o.lat, o.lng]);
       });
@@ -370,15 +403,210 @@
     });
   }
 
+  /* === RICERCA AUTOMATICA AVVISTAMENTO PIU' VICINO (TEMPORALE + GEOGRAFICO) DA BIRDDEX === */
+  function parseObsTimeMs(str) {
+    if (!str) return NaN;
+    const norm = String(str).trim().replace(' ', 'T');
+    const ms = Date.parse(norm);
+    return Number.isFinite(ms) ? ms : NaN;
+  }
+
+  function refreshUserPosQuick(timeoutMs = 2500) {
+    return new Promise((resolve) => {
+      if (!('geolocation' in navigator)) { resolve(userPos); return; }
+      let done = false;
+      const finish = (pos) => {
+        if (done) return;
+        done = true;
+        resolve(pos);
+      };
+      const timer = setTimeout(() => finish(userPos), timeoutMs);
+      navigator.geolocation.getCurrentPosition((pos) => {
+        clearTimeout(timer);
+        userPos = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+        if (map) {
+          if (userMarker) map.removeLayer(userMarker);
+          userMarker = L.marker([userPos.lat, userPos.lon], {
+            icon: L.divIcon({ html: '<div class="wb-user-pin"></div>', className: '', iconSize: [16, 16], iconAnchor: [8, 8] })
+          }).addTo(map).bindPopup('La tua posizione');
+        }
+        finish(userPos);
+      }, () => {
+        clearTimeout(timer);
+        finish(userPos);
+      }, { enableHighAccuracy: false, timeout: timeoutMs, maximumAge: 60000 });
+    });
+  }
+
+  function setMapSubMode(mode) {
+    activeMode = mode;
+    mapSection.querySelectorAll('.wb-map-tab').forEach(b => {
+      b.classList.toggle('active', b.dataset.mode === mode);
+    });
+    if (ctrlBox) ctrlBox.style.display = mode === 'box' ? 'flex' : 'none';
+    if (ctrlRicerca) ctrlRicerca.style.display = mode === 'ricerca' ? 'flex' : 'none';
+    if (ctrlAvv) ctrlAvv.style.display = mode === 'avvistamenti' ? 'flex' : 'none';
+  }
+
+  async function searchClosestSpeciesOnMap(sp) {
+    if (!sp) return;
+    setMapSubMode('ricerca');
+    selectedSpecies = sp;
+    if (searchInput) searchInput.value = sp.it || sp.sci || '';
+    if (suggestBox) suggestBox.style.display = 'none';
+    ensureMap();
+    if (!markersLayer) return;
+
+    markersLayer.clearLayers();
+    statusEl.textContent = `Cerco l'avvistamento più vicino e recente di ${sp.it}...`;
+
+    await refreshUserPosQuick(2500);
+    const ebirdKey = (localStorage.getItem(EBIRD_KEY_STORAGE) || '').trim();
+    const spCode = typeof getEbirdSpeciesCode === 'function' ? getEbirdSpeciesCode(sp) : '';
+    const sciQuery = sp.sci || sp.it || '';
+    const points = [];
+    const seenPts = new Set();
+    const addPoint = (pt) => {
+      if (!Number.isFinite(pt.lat) || !Number.isFinite(pt.lon)) return;
+      const key = `${pt.lat.toFixed(3)}|${pt.lon.toFixed(3)}|${(pt.dateStr || '').slice(0, 10)}`;
+      if (seenPts.has(key)) return;
+      seenPts.add(key);
+      points.push(pt);
+    };
+
+    const tasks = [];
+
+    if (ebirdKey && spCode) {
+      tasks.push((async () => {
+        try {
+          let res = await fetch(
+            `https://api.ebird.org/v2/data/obs/geo/recent/${encodeURIComponent(spCode)}?lat=${userPos.lat}&lng=${userPos.lon}&dist=50&back=30`,
+            { headers: { 'X-eBirdApiToken': ebirdKey } }
+          );
+          let arr = res.ok ? await res.json() : [];
+          if (!Array.isArray(arr) || !arr.length) {
+            res = await fetch(
+              `https://api.ebird.org/v2/data/obs/IT/recent/${encodeURIComponent(spCode)}?back=30`,
+              { headers: { 'X-eBirdApiToken': ebirdKey } }
+            );
+            arr = res.ok ? await res.json() : [];
+          }
+          (Array.isArray(arr) ? arr : []).forEach(o => addPoint({
+            lat: Number(o.lat),
+            lon: Number(o.lng),
+            loc: o.locName || 'eBird',
+            dateStr: (o.obsDt || '').slice(0, 16),
+            obsMs: parseObsTimeMs(o.obsDt),
+            count: o.howMany,
+            source: 'eBird'
+          }));
+        } catch (_) {}
+      })());
+    }
+
+    tasks.push((async () => {
+      try {
+        let res = await fetch(
+          `https://api.inaturalist.org/v1/observations?taxon_name=${encodeURIComponent(sciQuery)}&lat=${userPos.lat}&lng=${userPos.lon}&radius=120&mappable=true&order_by=observed_on&order=desc&per_page=30`
+        );
+        let json = res.ok ? await res.json() : {};
+        let results = Array.isArray(json.results) ? json.results : [];
+        if (!results.length) {
+          res = await fetch(
+            `https://api.inaturalist.org/v1/observations?taxon_name=${encodeURIComponent(sciQuery)}&mappable=true&order_by=observed_on&order=desc&per_page=25`
+          );
+          json = res.ok ? await res.json() : {};
+          results = Array.isArray(json.results) ? json.results : [];
+        }
+        results.forEach(o => {
+          let lat = NaN, lon = NaN;
+          if (o.geojson && Array.isArray(o.geojson.coordinates) && o.geojson.coordinates.length >= 2) {
+            lon = Number(o.geojson.coordinates[0]);
+            lat = Number(o.geojson.coordinates[1]);
+          } else if (typeof o.location === 'string' && o.location.includes(',')) {
+            const p = o.location.split(',');
+            lat = Number(p[0]);
+            lon = Number(p[1]);
+          }
+          const dt = (o.time_observed_at || o.observed_on || '').slice(0, 10);
+          addPoint({
+            lat,
+            lon,
+            loc: o.place_guess || 'iNaturalist',
+            dateStr: dt,
+            obsMs: parseObsTimeMs(o.time_observed_at || o.observed_on),
+            count: 1,
+            source: 'iNaturalist'
+          });
+        });
+      } catch (_) {}
+    })());
+
+    await Promise.all(tasks);
+
+    if (!points.length) {
+      try {
+        const yearNow = new Date().getFullYear();
+        const res = await fetch(
+          `https://api.gbif.org/v1/occurrence/search?scientificName=${encodeURIComponent(sciQuery)}&country=IT&hasCoordinate=true&limit=60&year=${yearNow - 1},${yearNow}`
+        );
+        const data = res.ok ? await res.json() : {};
+        (data.results || []).forEach(o => addPoint({
+          lat: Number(o.decimalLatitude),
+          lon: Number(o.decimalLongitude),
+          loc: o.locality || o.stateProvince || 'Italia (GBIF)',
+          dateStr: (o.eventDate || '').slice(0, 10),
+          obsMs: parseObsTimeMs(o.eventDate),
+          count: o.individualCount,
+          source: 'GBIF'
+        }));
+      } catch (_) {}
+    }
+
+    if (!points.length) {
+      statusEl.textContent = `Nessun avvistamento georeferenziato trovato per ${sp.it}.`;
+      return;
+    }
+
+    const nowMs = Date.now();
+    const ranked = points.map(pt => {
+      const distKm = haversineKm(userPos.lat, userPos.lon, pt.lat, pt.lon);
+      const ageDays = Number.isFinite(pt.obsMs) ? Math.max(0, (nowMs - pt.obsMs) / 86400000) : 365;
+      // Punteggio combinato prossimità geografica (km) + freschezza temporale (giorni)
+      const rankScore = distKm + ageDays * 4;
+      return { ...pt, distKm, ageDays, rankScore };
+    }).sort((a, b) => a.rankScore - b.rankScore);
+
+    let bestMarker = null;
+    ranked.forEach((pt, idx) => {
+      const badge = idx === 0 ? `★ Più vicino e recente (${pt.source})` : pt.source;
+      const m = L.marker([pt.lat, pt.lon], { icon: createStickerIcon(sp) })
+        .bindPopup(buildPopupHtml(sp, sp.it, pt.loc, pt.dateStr, pt.count, pt.lat, pt.lon, badge));
+      markersLayer.addLayer(m);
+      if (idx === 0) bestMarker = m;
+    });
+
+    const best = ranked[0];
+    map.invalidateSize();
+    map.setView([best.lat, best.lon], 13);
+    if (bestMarker) {
+      if (typeof markersLayer.zoomToShowLayer === 'function') {
+        markersLayer.zoomToShowLayer(bestMarker, () => bestMarker.openPopup());
+      } else {
+        bestMarker.openPopup();
+      }
+    }
+
+    const ageLabel = Number.isFinite(best.obsMs)
+      ? (best.ageDays < 1 ? 'oggi' : `${Math.round(best.ageDays)}g fa`)
+      : best.dateStr;
+    statusEl.textContent = `Più vicino: ${best.loc} (${best.distKm.toFixed(1)} km · ${best.dateStr || ageLabel} · ${best.source}).`;
+  }
+
   /* === CAMBIO SUB-TAB (BOX / RICERCA / AVVISTAMENTI) === */
   mapSection.querySelectorAll('.wb-map-tab').forEach(btn => {
     btn.onclick = () => {
-      mapSection.querySelectorAll('.wb-map-tab').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      activeMode = btn.dataset.mode;
-      ctrlBox.style.display = activeMode === 'box' ? 'flex' : 'none';
-      ctrlRicerca.style.display = activeMode === 'ricerca' ? 'flex' : 'none';
-      ctrlAvv.style.display = activeMode === 'avvistamenti' ? 'flex' : 'none';
+      setMapSubMode(btn.dataset.mode);
       ensureMap();
       if (activeMode === 'box') renderBoxMode();
       else if (activeMode === 'ricerca' && selectedSpecies) runSpeciesSearch();
@@ -390,4 +618,8 @@
     if (mapSection.classList.contains('active')) ensureMap();
   });
   obs.observe(mapSection, { attributes: true, attributeFilter: ['class'] });
+
+  window.wbMap = {
+    searchClosestSpeciesOnMap
+  };
 })();

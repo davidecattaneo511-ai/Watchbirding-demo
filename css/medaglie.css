@@ -113,7 +113,8 @@
     align-items: center;
     justify-content: center;
     transform-origin: center center;
-    will-change: transform;
+    will-change: transform, opacity;
+    transition: opacity 0.16s ease;
   }
   .wb-medal-fly-spin {
     width: 100%;
@@ -237,9 +238,9 @@
     width: 88%;
     height: 88%;
     --poster-color: transparent;
-    transition: opacity 0.18s ease;
+    transition: opacity 0.16s ease;
   }
-  #wbMedalModal.is-flying .wb-mm-stage-in model-viewer {
+  #wbMedalModal.is-model-pending .wb-mm-stage-in model-viewer {
     opacity: 0 !important;
   }
   #wbMedalModal.is-locked .wb-mm-stage-in model-viewer {

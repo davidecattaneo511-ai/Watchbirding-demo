@@ -585,25 +585,35 @@
               </button>
             </div>
 
-            <!-- Primary Actions: eBird Page + Jump to Log -->
-            <div class="grid grid-cols-2 gap-2 pt-1 pb-2">
-              <a
-                id="sheetEbirdLink"
-                href="https://ebird.org"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="pill-inverted py-2.5 px-3 rounded-xl text-xs font-semibold text-center inline-flex items-center justify-center gap-1"
-              >
-                <span>Scheda eBird</span>
-                <span>↗</span>
-              </a>
+            <!-- Primary Actions: Cerca su Mappa + eBird Page + Jump to Log -->
+            <div class="space-y-2 pt-1 pb-2">
               <button
-                id="jumpToLogBtn"
+                id="sheetSearchMapBtn"
                 type="button"
-                class="pill-outline py-2.5 px-3 rounded-xl text-xs font-semibold text-center"
+                class="pill-inverted w-full py-2.5 px-3 rounded-xl text-xs font-semibold text-center inline-flex items-center justify-center gap-1.5"
               >
-                Vai al registro ↓
+                <span>📍</span>
+                <span>Ricerca uccello su mappa</span>
               </button>
+              <div class="grid grid-cols-2 gap-2">
+                <a
+                  id="sheetEbirdLink"
+                  href="https://ebird.org"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="pill-outline py-2.5 px-3 rounded-xl text-xs font-semibold text-center inline-flex items-center justify-center gap-1"
+                >
+                  <span>Scheda eBird</span>
+                  <span>↗</span>
+                </a>
+                <button
+                  id="jumpToLogBtn"
+                  type="button"
+                  class="pill-outline py-2.5 px-3 rounded-xl text-xs font-semibold text-center"
+                >
+                  Vai al registro ↓
+                </button>
+              </div>
             </div>
           </div>
         </div>

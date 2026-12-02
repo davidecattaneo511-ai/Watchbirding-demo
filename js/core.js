@@ -2303,10 +2303,28 @@ async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
   if (!rawSci) return [];
 
   const variants = getAllSciVariants(rawSci).slice(0, 2);
-  const candidates = [];
-  const addCand = (cand) => {
-    if (!cand?.url || candidates.some(c => c.url === cand.url)) return;
-    candidates.push(cand);
+  const xcCandidates = [];
+  const inatCandidates = [];
+  const seenUrls = new Set();
+  const addXcCand = (cand) => {
+    if (!cand?.url || seenUrls.has(cand.url)) return;
+    seenUrls.add(cand.url);
+    xcCandidates.push(cand);
+  };
+  const addInatCand = (cand) => {
+    if (!cand?.url || seenUrls.has(cand.url)) return;
+    seenUrls.add(cand.url);
+    inatCandidates.push(cand);
+  };
+
+  const ua = typeof navigator !== 'undefined' ? (navigator.userAgent || '') : '';
+  const isAppleWebKit = /iPad|iPhone|iPod/i.test(ua) || (/Macintosh/i.test(ua) && !/Chrome|Firefox|Edg/i.test(ua));
+  const getAudioExtScore = (filenameOrUrl) => {
+    const clean = String(filenameOrUrl || '').split('?')[0].toLowerCase();
+    if (/\.(mp3|m4a)$/.test(clean)) return 24;
+    if (/\.wav$/.test(clean)) return -35;
+    if (/\.(ogg|oga|flac|opus|webm)$/.test(clean)) return isAppleWebKit ? -999 : -28;
+    return 0;
   };
 
   // 1) Xeno-Canto API v3 (sintassi ufficiale: gen:<Genere> sp:<epitheto> q:A &page=1&key=...)
@@ -2341,9 +2359,14 @@ async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
         }
 
         recs.forEach(r => {
+          const fname = String(r['file-name'] || '');
+          const extBonus = getAudioExtScore(fname);
+          if (extBonus <= -500) return; // Formato non riproducibile su iOS Safari (.ogg/.flac/.opus)
+
           let fallbackUrl = r.file || '';
           if (fallbackUrl.startsWith('//')) fallbackUrl = 'https:' + fallbackUrl;
           const directUrl = extractXenoCantoDirectUrl(r);
+          // Su iOS /download spesso non espone Accept-Ranges/Content-Length o serve WAV pesanti: preferiamo l'URL diretto .mp3/.m4a
           const urls = [directUrl, fallbackUrl].filter(u => u && /^https?:\/\//i.test(u));
           if (!urls.length) return;
 
@@ -2353,19 +2376,19 @@ async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
           const bgPenalty = bgList.length > 0 ? Math.min(28, bgList.length * 8) : 12;
           const typeBonus = /song|call/i.test(r.type || '') ? 8 : 0;
           const euBonus = /italy|france|spain|germany|switzerland|austria|united kingdom|netherlands|sweden|norway|poland|greece|hungary|portugal/i.test(r.cnt || '') ? 10 : 0;
-          const score = qBonus + typeBonus + euBonus - bgPenalty;
+          const score = qBonus + typeBonus + euBonus + extBonus - bgPenalty;
           const source = `Xeno-Canto ${qRating ? `[${qRating}] ` : ''}· ${r.rec || 'Pro'}`;
 
           urls.forEach((u, i) => {
-            addCand({
+            addXcCand({
               url: u,
-              score: score - i * 2,
+              score: score - i * 4,
               isPro: qRating === 'A' || qRating === 'B',
               source
             });
           });
         });
-        if (candidates.length >= 4 || state.lastXcError) break;
+        if (xcCandidates.length >= 4 || state.lastXcError) break;
       } catch (err) {
         state.lastXcError = err?.message || 'Errore rete/CORS Xeno-Canto';
       }
@@ -2387,12 +2410,13 @@ async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
           for (const snd of sounds) {
             const fileUrl = snd.file_url;
             if (!fileUrl || !/^https?:\/\//i.test(fileUrl)) continue;
+            if (isAppleWebKit && /\.(ogg|oga|flac|opus)(\?|$)/i.test(fileUrl)) continue;
             const sc = scoreInatAudioObservation(obs, snd);
             const faves = Number(obs.faves_count) || 0;
             const gradeBadge = obs.quality_grade === 'research' ? 'RG' : 'ID?';
             const faveBadge = faves > 0 ? ` ★${faves}` : '';
             const who = obs.user && obs.user.login ? `@${obs.user.login}` : 'iNaturalist';
-            addCand({
+            addInatCand({
               url: fileUrl,
               score: sc,
               isPro: obs.quality_grade === 'research' && sc >= 65,
@@ -2405,15 +2429,19 @@ async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
   };
 
   await queryInat(true);
-  if (candidates.length < 2) {
+  if (inatCandidates.length < 2) {
     await queryInat(false);
   }
 
-  candidates.sort((a, b) => b.score - a.score);
+  xcCandidates.sort((a, b) => b.score - a.score);
+  inatCandidates.sort((a, b) => b.score - a.score);
 
-  if (proOnly) {
-    const cleanOnly = candidates.filter(c => c.score >= 55);
-    if (cleanOnly.length > 0) return cleanOnly.slice(0, 8);
-  }
-  return candidates.slice(0, 8);
+  const xcFiltered = proOnly ? xcCandidates.filter(c => c.score >= 55) : xcCandidates;
+  const inatClean = proOnly ? inatCandidates.filter(c => c.score >= 55) : inatCandidates;
+  const inatPool = inatClean.length > 0 ? inatClean : inatCandidates;
+
+  // Garantisci sempre candidati iNaturalist in coda a Xeno-Canto così il fallback funziona in ogni caso
+  const xcTop = (xcFiltered.length > 0 || !proOnly ? xcFiltered : xcCandidates).slice(0, 4);
+  const inatTop = inatPool.slice(0, 5);
+  return [...xcTop, ...inatTop].slice(0, 8);
 }

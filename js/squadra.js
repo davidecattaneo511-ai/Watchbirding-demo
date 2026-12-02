@@ -273,24 +273,36 @@
     if (!key) return;
     sqmPlayCall.textContent = '♪ Ricerca audio migliore...';
     try {
-      let best = inatAudioCache.get(key);
+      let cands = inatAudioCache.get(key);
       const hasXcKey = Boolean((localStorage.getItem(WB_STORAGE_KEYS.XC_KEY) || '').trim());
-      if (!best || (hasXcKey && !String(best.source || '').startsWith('Xeno-Canto'))) {
-        const cands = typeof fetchBestBirdAudioCandidates === 'function'
+      if (!Array.isArray(cands) || !cands.length || (hasXcKey && !String(cands[0]?.source || '').startsWith('Xeno-Canto'))) {
+        cands = typeof fetchBestBirdAudioCandidates === 'function'
           ? await fetchBestBirdAudioCandidates(sci, { proOnly: true })
           : [];
         if (cands.length) {
-          best = cands[0];
-          inatAudioCache.set(key, best);
+          inatAudioCache.set(key, cands);
         }
       }
-      if (!best || !best.url) {
+      if (!cands.length) {
         sqmPlayCall.textContent = '♪ Verso non disponibile';
         return;
       }
-      callAudio.src = best.url;
-      await callAudio.play();
-      sqmPlayCall.textContent = `♪ ${best.source}`;
+      for (let i = 0; i < cands.length; i++) {
+        const cand = cands[i];
+        if (!cand?.url) continue;
+        try {
+          callAudio.src = cand.url;
+          await callAudio.play();
+          sqmPlayCall.textContent = `♪ ${cand.source}`;
+          return;
+        } catch (err) {
+          if (err && err.name === 'NotAllowedError') {
+            sqmPlayCall.textContent = '♪ Tocca per avviare';
+            return;
+          }
+        }
+      }
+      sqmPlayCall.textContent = '♪ Verso non disponibile';
     } catch (_) {
       sqmPlayCall.textContent = '♪ Riproduci verso';
     }

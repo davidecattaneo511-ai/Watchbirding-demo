@@ -111,8 +111,11 @@ function updateCryPlayerUI(statusText, metaText, isPlaying) {
   setBirdSingingState(isPlaying);
 }
 
+let cryStallTimer = null;
+
 function stopBirdCry() {
   activeCryFetchToken++;
+  clearTimeout(cryStallTimer);
   birdCryAudio.onended = null;
   birdCryAudio.onerror = null;
   birdCryAudio.onplaying = null;
@@ -156,6 +159,7 @@ function updateCryNextBtnUI() {
 
 function tryPlayCandidateAt(index, token, sp) {
   if (token !== activeCryFetchToken) return;
+  clearTimeout(cryStallTimer);
   if (!activeCryCandidates.length || index >= activeCryCandidates.length) {
     updateCryPlayerUI('Verso non disponibile', 'Ascolta i richiami sulla scheda eBird ↗', false);
     if (state.autoplayVoice && isNationalVoiceEligible(sp) && !voicePlayedForActiveSheet) {
@@ -168,7 +172,17 @@ function tryPlayCandidateAt(index, token, sp) {
   const item = activeCryCandidates[index];
   updateCryPlayerUI('Caricamento verso…', item.source, false);
 
+  const advanceNext = () => {
+    if (token !== activeCryFetchToken) return;
+    clearTimeout(cryStallTimer);
+    tryPlayCandidateAt(index + 1, token, sp);
+  };
+
+  // Se uno stream (es. Xeno-Canto /download o WAV pesante su iOS) resta bloccato oltre 6s, passa al prossimo candidato (es. iNaturalist)
+  cryStallTimer = setTimeout(advanceNext, 6000);
+
   birdCryAudio.onplaying = () => {
+    clearTimeout(cryStallTimer);
     if (token !== activeCryFetchToken) return;
     birdCryAudio.volume = 1;
     updateCryPlayerUI('In riproduzione', item.source, true);
@@ -178,6 +192,7 @@ function tryPlayCandidateAt(index, token, sp) {
   };
 
   birdCryAudio.onended = () => {
+    clearTimeout(cryStallTimer);
     if (token !== activeCryFetchToken) return;
     updateCryPlayerUI('Verso specie', `Completato · ${item.source}`, false);
     if (state.autoplayVoice && isNationalVoiceEligible(sp) && !voicePlayedForActiveSheet) {
@@ -185,18 +200,22 @@ function tryPlayCandidateAt(index, token, sp) {
     }
   };
 
-  birdCryAudio.onerror = () => {
-    if (token !== activeCryFetchToken) return;
-    tryPlayCandidateAt(index + 1, token, sp);
-  };
+  birdCryAudio.onerror = advanceNext;
 
   birdCryAudio.volume = 1;
   birdCryAudio.src = item.url;
   const playPromise = birdCryAudio.play();
   if (playPromise && typeof playPromise.catch === 'function') {
-    playPromise.catch(() => {
+    playPromise.catch((err) => {
       if (token !== activeCryFetchToken) return;
-      updateCryPlayerUI('Tocca ▶ per avviare', item.source, false);
+      clearTimeout(cryStallTimer);
+      if (err && err.name === 'NotAllowedError') {
+        updateCryPlayerUI('Tocca ▶ per avviare', item.source, false);
+        return;
+      }
+      if (err && err.name === 'AbortError') return;
+      // NotSupportedError / stream rotto: passa subito al candidato successivo (es. iNaturalist)
+      advanceNext();
     });
   }
 }
@@ -1699,6 +1718,28 @@ function bindEvents() {
     showToast(state.proAudioOnly ? 'Audio richiami: filtro PRO (puliti)' : 'Audio richiami: tutte le fonti');
     const sp = findSpeciesAnywhere(state.activeSheetCode);
     if (sp) playBirdCry(sp);
+  });
+
+  document.getElementById('sheetSearchMapBtn')?.addEventListener('click', () => {
+    const sp = findSpeciesAnywhere(state.activeSheetCode);
+    if (!sp) return;
+    playDexSfx('select');
+    closeStickerSheet();
+    // Chiude eventuali modali sottostanti (Medaglie, Squadra, Albero) per mostrare subito la Mappa
+    const medClose = document.getElementById('wbMmClose');
+    if (document.getElementById('wbMedalModal')?.classList.contains('open') && medClose) medClose.click();
+    const sqClose = document.getElementById('wbSqmClose');
+    if (document.getElementById('wbSquadModal')?.classList.contains('open') && sqClose) sqClose.click();
+    document.getElementById('wbSquadPickerBg')?.classList.remove('open');
+    document.getElementById('wbPhyloFsModal')?.classList.remove('open', 'is-landscape');
+    if (window.wbNav && typeof window.wbNav.setActiveTab === 'function') {
+      window.wbNav.setActiveTab('mappa');
+    }
+    setTimeout(() => {
+      if (window.wbMap && typeof window.wbMap.searchClosestSpeciesOnMap === 'function') {
+        window.wbMap.searchClosestSpeciesOnMap(sp);
+      }
+    }, 80);
   });
 
   document.getElementById('sheetCryNextBtn')?.addEventListener('click', () => {
