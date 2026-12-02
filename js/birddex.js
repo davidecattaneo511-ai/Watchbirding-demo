@@ -1172,6 +1172,9 @@ function openStickerSheet(code, mode = 'live') {
 
   const backdrop = document.getElementById('stickerSheetBackdrop');
   if (backdrop) {
+    const hasUnderlyingModal = ['wbSquadModal', 'wbSquadPickerBg', 'wbMedalModal']
+      .some(id => document.getElementById(id)?.classList.contains('open'));
+    backdrop.classList.toggle('over-modal', hasUnderlyingModal);
     backdrop.classList.remove('hidden');
     backdrop.classList.add('flex');
   }

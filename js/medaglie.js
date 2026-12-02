@@ -248,6 +248,8 @@
 
   const medalThumbCache = new Map();
   let activeQueueRun = 0;
+  let thumbCaptureMv = null;
+  let activeFlyCleanup = null;
 
   function buildMedalFallbackHTML(isModal = false) {
     return `
@@ -262,11 +264,11 @@
     `;
   }
 
-  function createModelViewerHTML(medal, { isModal = false, unlocked = false } = {}) {
-    const modalAttrs = isModal && unlocked
+  function createModelViewerHTML(medal, { isModal = false } = {}) {
+    const modalAttrs = isModal
       ? 'auto-rotate rotation-per-second="35deg" camera-controls'
       : '';
-    const orbit = isModal ? '0deg 82deg 118%' : '0deg 88deg 130%';
+    const orbit = isModal ? '0deg 86deg 128%' : '0deg 88deg 132%';
     const shadow = isModal ? '0.5' : '0.3';
     return `
       <model-viewer
@@ -275,6 +277,7 @@
         ${modalAttrs}
         bounds="tight"
         camera-orbit="${orbit}"
+        camera-target="auto auto auto"
         environment-image="neutral"
         disable-zoom
         interaction-prompt="none"
@@ -294,6 +297,32 @@
     });
   }
 
+  function destroyThumbCaptureViewer() {
+    if (thumbCaptureMv) {
+      thumbCaptureMv.removeAttribute('src');
+      thumbCaptureMv.remove();
+      thumbCaptureMv = null;
+    }
+  }
+
+  function ensureThumbCaptureViewer() {
+    if (thumbCaptureMv && document.body.contains(thumbCaptureMv)) return thumbCaptureMv;
+    const mv = document.createElement('model-viewer');
+    mv.setAttribute('bounds', 'tight');
+    mv.setAttribute('camera-orbit', '0deg 88deg 132%');
+    mv.setAttribute('camera-target', 'auto auto auto');
+    mv.setAttribute('environment-image', 'neutral');
+    mv.setAttribute('exposure', '1.05');
+    mv.setAttribute('shadow-intensity', '0.3');
+    mv.setAttribute('interaction-prompt', 'none');
+    mv.setAttribute('disable-zoom', '');
+    mv.style.cssText = 'position:fixed;top:0;left:0;width:240px;height:240px;opacity:0.001;pointer-events:none;z-index:-1;--poster-color:transparent;';
+    mv.innerHTML = '<div slot="progress-bar"></div>';
+    document.body.appendChild(mv);
+    thumbCaptureMv = mv;
+    return mv;
+  }
+
   async function renderSingleMedalThumbnail(item, runId) {
     const { medal, artEl } = item;
     if (runId !== activeQueueRun || !document.body.contains(artEl)) return;
@@ -302,36 +331,38 @@
       return;
     }
 
-    artEl.innerHTML = createModelViewerHTML(medal, { isModal: false });
-    const mv = artEl.querySelector('model-viewer');
-    if (!mv) return;
+    const mv = ensureThumbCaptureViewer();
 
     await new Promise((resolve) => {
       let settled = false;
       const finish = () => {
         if (settled) return;
         settled = true;
+        mv.removeEventListener('load', onLoaded);
+        mv.removeEventListener('error', onError);
+        clearTimeout(timer);
         resolve();
       };
-      const timer = setTimeout(finish, 20000);
 
-      mv.addEventListener('error', (e) => {
-        clearTimeout(timer);
+      const onError = (e) => {
         console.warn('[WatchBirding Medaglie] Errore GLB:', medal.name, e && e.detail ? e.detail : e);
-        artEl.innerHTML = buildMedalFallbackHTML(false);
+        if (runId === activeQueueRun && document.body.contains(artEl)) {
+          artEl.innerHTML = buildMedalFallbackHTML(false);
+        }
         finish();
-      }, { once: true });
+      };
 
       const onLoaded = async () => {
-        clearTimeout(timer);
-        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-        if (runId !== activeQueueRun || !document.body.contains(artEl)) {
-          finish();
-          return;
-        }
         try {
+          if (typeof mv.updateFraming === 'function') await mv.updateFraming();
+          if (typeof mv.jumpCameraToGoal === 'function') mv.jumpCameraToGoal();
+          await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+          if (runId !== activeQueueRun || !document.body.contains(artEl)) {
+            finish();
+            return;
+          }
           if (typeof mv.toBlob === 'function') {
-            const blob = await mv.toBlob({ mimeType: 'image/png', idealAspect: false });
+            const blob = await mv.toBlob({ mimeType: 'image/png', idealAspect: true });
             if (runId !== activeQueueRun || !document.body.contains(artEl)) {
               finish();
               return;
@@ -340,17 +371,30 @@
               const url = URL.createObjectURL(blob);
               medalThumbCache.set(medal.id, url);
               artEl.innerHTML = `<img class="wb-medal-snap" src="${url}" alt="${medal.name}" />`;
+              finish();
+              return;
             }
           }
         } catch (err) {
-          // Se toBlob non è disponibile, lascia il model-viewer visibile nella card
           console.warn('[WatchBirding Medaglie] Snapshot fallback a model-viewer inline:', medal.name, err);
+        }
+        if (runId === activeQueueRun && document.body.contains(artEl)) {
+          artEl.innerHTML = createModelViewerHTML(medal, { isModal: false });
+          attachModelErrorFallback(artEl, medal.name, false);
         }
         finish();
       };
 
-      if (mv.loaded) onLoaded();
-      else mv.addEventListener('load', onLoaded, { once: true });
+      const timer = setTimeout(() => {
+        if (runId === activeQueueRun && document.body.contains(artEl) && !medalThumbCache.has(medal.id)) {
+          artEl.innerHTML = buildMedalFallbackHTML(false);
+        }
+        finish();
+      }, 20000);
+
+      mv.addEventListener('load', onLoaded, { once: true });
+      mv.addEventListener('error', onError, { once: true });
+      mv.src = MODELS_DIR + medal.file;
     });
   }
 
@@ -361,11 +405,30 @@
       if (!section.classList.contains('active') || modal.classList.contains('open')) return;
       await renderSingleMedalThumbnail(queueItems[i], runId);
     }
-    if (runId === activeQueueRun) pendingQueueItems = [];
+    if (runId === activeQueueRun) {
+      pendingQueueItems = [];
+      destroyThumbCaptureViewer();
+    }
   }
 
-  function openMedalModal(ev) {
+  function cleanupActiveFly() {
+    if (typeof activeFlyCleanup === 'function') {
+      const fn = activeFlyCleanup;
+      activeFlyCleanup = null;
+      fn();
+    }
+  }
+
+  function openMedalModal(ev, opts = {}) {
     activeQueueRun++; // Sospende la coda griglia per dare massima priorità WebGL al modale
+    destroyThumbCaptureViewer();
+    cleanupActiveFly();
+
+    const fromArtEl = opts.fromArtEl || null;
+    const fromRect = fromArtEl ? fromArtEl.getBoundingClientRect() : null;
+    const snapUrl = medalThumbCache.get(ev.medal.id) || '';
+    const useFly = Boolean(fromRect && fromRect.width > 10 && snapUrl);
+
     modal.classList.toggle('is-locked', !ev.unlocked);
     mmGroup.textContent = ev.medal.group;
     mmTitle.textContent = ev.medal.name;
@@ -376,8 +439,25 @@
     mmStage.style.setProperty('--pct-deg', deg + 'deg');
     mmStage.style.setProperty('--ring-col', ev.unlocked ? '#16a34a' : '#181817');
 
-    mmStageIn.innerHTML = createModelViewerHTML(ev.medal, { isModal: true, unlocked: ev.unlocked });
-    attachModelErrorFallback(mmStageIn, ev.medal.name, true);
+    mmStageIn.innerHTML = createModelViewerHTML(ev.medal, { isModal: true });
+    const modalMv = mmStageIn.querySelector('model-viewer');
+    let modalModelReady = false;
+    let flyAnimDone = !useFly;
+    const tryRevealModalModel = () => {
+      if (flyAnimDone && modalModelReady) cleanupActiveFly();
+    };
+    if (modalMv) {
+      modalMv.addEventListener('load', async () => {
+        if (typeof modalMv.updateFraming === 'function') await modalMv.updateFraming();
+        if (typeof modalMv.jumpCameraToGoal === 'function') modalMv.jumpCameraToGoal();
+        modalModelReady = true;
+        tryRevealModalModel();
+      }, { once: true });
+    }
+    attachModelErrorFallback(mmStageIn, ev.medal.name, true, () => {
+      modalModelReady = true;
+      tryRevealModalModel();
+    });
 
     mmDateWrap.innerHTML = ev.unlocked
       ? `<span class="wb-mm-badge-date">★ Ottenuta il ${ev.achievedDate}</span>`
@@ -405,11 +485,68 @@
       mmSpeciesGrid.appendChild(card);
     });
 
+    modal.classList.remove('is-entering', 'is-flying');
     modal.classList.add('open');
+
+    if (!useFly) return;
+
+    modal.classList.add('is-entering', 'is-flying');
+    const stageRect = mmStageIn.getBoundingClientRect();
+    const toSize = Math.min(stageRect.width, stageRect.height) * 0.88;
+    const fromSize = Math.min(fromRect.width, fromRect.height);
+    const fromCx = fromRect.left + fromRect.width / 2;
+    const fromCy = fromRect.top + fromRect.height / 2;
+    const toCx = stageRect.left + stageRect.width / 2;
+    const toCy = stageRect.top + stageRect.height / 2;
+    const dx = fromCx - toCx;
+    const dy = fromCy - toCy;
+    const startScale = Math.max(0.2, fromSize / Math.max(1, toSize));
+
+    const flyEl = document.createElement('div');
+    flyEl.className = 'wb-medal-fly ' + (ev.unlocked ? 'is-unlocked' : 'is-locked');
+    flyEl.style.left = `${toCx - toSize / 2}px`;
+    flyEl.style.top = `${toCy - toSize / 2}px`;
+    flyEl.style.width = `${toSize}px`;
+    flyEl.style.height = `${toSize}px`;
+    flyEl.innerHTML = `<div class="wb-medal-fly-spin"><img src="${snapUrl}" alt="${ev.medal.name}" /></div>`;
+    document.body.appendChild(flyEl);
+
+    const spinEl = flyEl.querySelector('.wb-medal-fly-spin');
+    fromArtEl.style.visibility = 'hidden';
+
+    let fallbackTimer = null;
+    const animMove = flyEl.animate([
+      { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${startScale})` },
+      { transform: 'translate3d(0px, 0px, 0) scale(1)' }
+    ], { duration: 540, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+
+    const animSpin = spinEl.animate([
+      { transform: 'rotateY(0deg)' },
+      { transform: 'rotateY(360deg)' }
+    ], { duration: 540, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+
+    activeFlyCleanup = () => {
+      clearTimeout(fallbackTimer);
+      try { animMove.cancel(); animSpin.cancel(); } catch (_) {}
+      flyEl.remove();
+      modal.classList.remove('is-flying', 'is-entering');
+      if (fromArtEl) fromArtEl.style.visibility = '';
+    };
+
+    animMove.onfinish = () => {
+      flyAnimDone = true;
+      if (modalModelReady) {
+        cleanupActiveFly();
+      } else {
+        // Mantiene visibile il fermo immagine al centro fino al caricamento del GLB
+        fallbackTimer = setTimeout(cleanupActiveFly, 3500);
+      }
+    };
   }
 
   function closeMedalModal() {
-    modal.classList.remove('open');
+    cleanupActiveFly();
+    modal.classList.remove('open', 'is-entering', 'is-flying');
     mmStageIn.innerHTML = ''; // Libera subito il contesto WebGL su iOS
     if (section.classList.contains('active') && pendingQueueItems.length) {
       const remaining = pendingQueueItems.filter(it => !medalThumbCache.has(it.medal.id) && document.body.contains(it.artEl));
@@ -457,18 +594,8 @@
       }
 
       card.onclick = () => {
-        if (ev.unlocked) {
-          playMedalNote(idx);
-          card.classList.remove('is-spinning');
-          void card.offsetWidth;
-          card.classList.add('is-spinning');
-          setTimeout(() => {
-            card.classList.remove('is-spinning');
-            openMedalModal(ev);
-          }, 560);
-        } else {
-          openMedalModal(ev);
-        }
+        if (ev.unlocked) playMedalNote(idx);
+        openMedalModal(ev, { fromArtEl: artEl });
       };
 
       gridEl.appendChild(card);
@@ -485,6 +612,7 @@
       renderMedalsGrid();
     } else {
       activeQueueRun++; // Interrompe caricamenti GLB in corso se si cambia scheda
+      destroyThumbCaptureViewer();
     }
   });
   obs.observe(section, { attributes: true, attributeFilter: ['class'] });
