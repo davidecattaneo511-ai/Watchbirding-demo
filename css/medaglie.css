@@ -56,31 +56,61 @@
     justify-content: center;
     overflow: hidden;
     position: relative;
+    perspective: 700px;
   }
   [data-theme="dark"] .wb-medal-inner { background: #181817; }
 
-  .wb-medal-inner model-viewer {
+  .wb-medal-art {
     width: 86%;
     height: 86%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-style: preserve-3d;
+  }
+
+  .wb-medal-art model-viewer,
+  .wb-medal-art img.wb-medal-snap {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
     pointer-events: none;
     --poster-color: transparent;
   }
 
+  .wb-medal-loading {
+    width: 34%;
+    height: 34%;
+    border-radius: 50%;
+    border: 2.5px solid rgba(24, 24, 23, 0.14);
+    border-top-color: rgba(24, 24, 23, 0.45);
+    animation: wbMedalLoaderSpin 0.9s linear infinite;
+  }
+  [data-theme="dark"] .wb-medal-loading {
+    border-color: rgba(255, 255, 255, 0.14);
+    border-top-color: rgba(255, 255, 255, 0.5);
+  }
+  @keyframes wbMedalLoaderSpin {
+    to { transform: rotate(360deg); }
+  }
+
   /* Medaglia non ancora ottenuta: oscurata */
-  .wb-medal-card.is-locked .wb-medal-inner model-viewer {
+  .wb-medal-card.is-locked .wb-medal-inner model-viewer,
+  .wb-medal-card.is-locked .wb-medal-inner img.wb-medal-snap {
     filter: brightness(0) opacity(0.32);
   }
-  [data-theme="dark"] .wb-medal-card.is-locked .wb-medal-inner model-viewer {
+  [data-theme="dark"] .wb-medal-card.is-locked .wb-medal-inner model-viewer,
+  [data-theme="dark"] .wb-medal-card.is-locked .wb-medal-inner img.wb-medal-snap {
     filter: brightness(0) invert(1) opacity(0.24);
   }
 
-  /* Animazione giravolta (solo per medaglie ottenute) */
+  /* Animazione giravolta (solo la medaglia interna, NON il cerchio attorno) */
   @keyframes wbMedalSpin {
     0%   { transform: rotateY(0deg) scale(1); }
     45%  { transform: rotateY(180deg) scale(1.12); }
     100% { transform: rotateY(360deg) scale(1); }
   }
-  .wb-medal-card.is-spinning .wb-medal-ring {
+  .wb-medal-card.is-spinning .wb-medal-art {
     animation: wbMedalSpin 0.58s cubic-bezier(0.22, 1, 0.36, 1);
   }
 

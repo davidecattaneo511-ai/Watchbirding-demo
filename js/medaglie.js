@@ -246,24 +246,126 @@
     return { medal, details, seenCount, total, pct, unlocked, achievedDate };
   }
 
-  function attachModelErrorFallback(containerEl, medalName, isModal = false) {
+  const medalThumbCache = new Map();
+  let activeQueueRun = 0;
+
+  function buildMedalFallbackHTML(isModal = false) {
+    return `
+      <div class="wb-medal-fallback" title="Modello 3D non leggibile (verifica export glTF/GLB standard)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <polygon points="12 2 19 6.5 19 15.5 12 20 5 15.5 5 6.5"/>
+          <polyline points="5 6.5 12 11 19 6.5"/>
+          <line x1="12" y1="11" x2="12" y2="20"/>
+        </svg>
+        <span>${isModal ? 'GLB non valido' : '3D'}</span>
+      </div>
+    `;
+  }
+
+  function createModelViewerHTML(medal, { isModal = false, unlocked = false } = {}) {
+    const modalAttrs = isModal && unlocked
+      ? 'auto-rotate rotation-per-second="35deg" camera-controls'
+      : '';
+    const orbit = isModal ? '0deg 82deg 118%' : '0deg 88deg 130%';
+    const shadow = isModal ? '0.5' : '0.3';
+    return `
+      <model-viewer
+        src="${MODELS_DIR}${medal.file}"
+        alt="${medal.name}"
+        ${modalAttrs}
+        bounds="tight"
+        camera-orbit="${orbit}"
+        environment-image="neutral"
+        disable-zoom
+        interaction-prompt="none"
+        shadow-intensity="${shadow}"
+        exposure="1.05"
+      ><div slot="progress-bar"></div></model-viewer>
+    `;
+  }
+
+  function attachModelErrorFallback(containerEl, medalName, isModal = false, onError = null) {
     const mv = containerEl ? containerEl.querySelector('model-viewer') : null;
     if (!mv) return;
-    mv.addEventListener('error', () => {
-      containerEl.innerHTML = `
-        <div class="wb-medal-fallback" title="Modello 3D non leggibile (verifica export glTF/GLB standard)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-            <polygon points="12 2 19 6.5 19 15.5 12 20 5 15.5 5 6.5"/>
-            <polyline points="5 6.5 12 11 19 6.5"/>
-            <line x1="12" y1="11" x2="12" y2="20"/>
-          </svg>
-          <span>${isModal ? 'GLB non valido' : '3D'}</span>
-        </div>
-      `;
+    mv.addEventListener('error', (e) => {
+      console.warn('[WatchBirding Medaglie] Errore GLB:', medalName, e && e.detail ? e.detail : e);
+      containerEl.innerHTML = buildMedalFallbackHTML(isModal);
+      if (typeof onError === 'function') onError(e);
     });
   }
 
+  async function renderSingleMedalThumbnail(item, runId) {
+    const { medal, artEl } = item;
+    if (runId !== activeQueueRun || !document.body.contains(artEl)) return;
+    if (medalThumbCache.has(medal.id)) {
+      artEl.innerHTML = `<img class="wb-medal-snap" src="${medalThumbCache.get(medal.id)}" alt="${medal.name}" />`;
+      return;
+    }
+
+    artEl.innerHTML = createModelViewerHTML(medal, { isModal: false });
+    const mv = artEl.querySelector('model-viewer');
+    if (!mv) return;
+
+    await new Promise((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      const timer = setTimeout(finish, 20000);
+
+      mv.addEventListener('error', (e) => {
+        clearTimeout(timer);
+        console.warn('[WatchBirding Medaglie] Errore GLB:', medal.name, e && e.detail ? e.detail : e);
+        artEl.innerHTML = buildMedalFallbackHTML(false);
+        finish();
+      }, { once: true });
+
+      const onLoaded = async () => {
+        clearTimeout(timer);
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        if (runId !== activeQueueRun || !document.body.contains(artEl)) {
+          finish();
+          return;
+        }
+        try {
+          if (typeof mv.toBlob === 'function') {
+            const blob = await mv.toBlob({ mimeType: 'image/png', idealAspect: false });
+            if (runId !== activeQueueRun || !document.body.contains(artEl)) {
+              finish();
+              return;
+            }
+            if (blob && blob.size > 500) {
+              const url = URL.createObjectURL(blob);
+              medalThumbCache.set(medal.id, url);
+              artEl.innerHTML = `<img class="wb-medal-snap" src="${url}" alt="${medal.name}" />`;
+            }
+          }
+        } catch (err) {
+          // Se toBlob non è disponibile, lascia il model-viewer visibile nella card
+          console.warn('[WatchBirding Medaglie] Snapshot fallback a model-viewer inline:', medal.name, err);
+        }
+        finish();
+      };
+
+      if (mv.loaded) onLoaded();
+      else mv.addEventListener('load', onLoaded, { once: true });
+    });
+  }
+
+  let pendingQueueItems = [];
+  async function processThumbQueue(queueItems, runId) {
+    for (let i = 0; i < queueItems.length; i++) {
+      if (runId !== activeQueueRun) return;
+      if (!section.classList.contains('active') || modal.classList.contains('open')) return;
+      await renderSingleMedalThumbnail(queueItems[i], runId);
+    }
+    if (runId === activeQueueRun) pendingQueueItems = [];
+  }
+
   function openMedalModal(ev) {
+    activeQueueRun++; // Sospende la coda griglia per dare massima priorità WebGL al modale
     modal.classList.toggle('is-locked', !ev.unlocked);
     mmGroup.textContent = ev.medal.group;
     mmTitle.textContent = ev.medal.name;
@@ -274,18 +376,7 @@
     mmStage.style.setProperty('--pct-deg', deg + 'deg');
     mmStage.style.setProperty('--ring-col', ev.unlocked ? '#16a34a' : '#181817');
 
-    mmStageIn.innerHTML = `
-      <model-viewer
-        src="${MODELS_DIR}${ev.medal.file}"
-        alt="${ev.medal.name}"
-        ${ev.unlocked ? 'auto-rotate rotation-per-second="35deg" camera-controls' : ''}
-        environment-image="neutral"
-        disable-zoom
-        interaction-prompt="none"
-        shadow-intensity="0.5"
-        exposure="1.05"
-      ></model-viewer>
-    `;
+    mmStageIn.innerHTML = createModelViewerHTML(ev.medal, { isModal: true, unlocked: ev.unlocked });
     attachModelErrorFallback(mmStageIn, ev.medal.name, true);
 
     mmDateWrap.innerHTML = ev.unlocked
@@ -320,33 +411,39 @@
   function closeMedalModal() {
     modal.classList.remove('open');
     mmStageIn.innerHTML = ''; // Libera subito il contesto WebGL su iOS
+    if (section.classList.contains('active') && pendingQueueItems.length) {
+      const remaining = pendingQueueItems.filter(it => !medalThumbCache.has(it.medal.id) && document.body.contains(it.artEl));
+      if (remaining.length) {
+        const runId = ++activeQueueRun;
+        processThumbQueue(remaining, runId);
+      }
+    }
   }
   if (mmClose) mmClose.onclick = closeMedalModal;
 
   function renderMedalsGrid() {
+    const runId = ++activeQueueRun;
     const seenMap = getSeenMapWithDates();
     const evaluated = MEDALS_DEF.map(m => evaluateMedal(m, seenMap));
     const unlockedCount = evaluated.filter(e => e.unlocked).length;
     if (summaryEl) summaryEl.textContent = `${unlockedCount} / ${evaluated.length}`;
 
     gridEl.innerHTML = '';
+    const queueItems = [];
+
     evaluated.forEach((ev, idx) => {
       const card = document.createElement('div');
       card.className = 'wb-medal-card ' + (ev.unlocked ? 'is-unlocked' : 'is-locked');
       const deg = Math.round((ev.pct / 100) * 360);
+      const cachedUrl = medalThumbCache.get(ev.medal.id);
+      const artContent = cachedUrl
+        ? `<img class="wb-medal-snap" src="${cachedUrl}" alt="${ev.medal.name}" />`
+        : `<div class="wb-medal-loading" aria-label="Caricamento modello 3D"></div>`;
 
       card.innerHTML = `
         <div class="wb-medal-ring" style="--pct-deg:${deg}deg;">
           <div class="wb-medal-inner">
-            <model-viewer
-              src="${MODELS_DIR}${ev.medal.file}"
-              alt="${ev.medal.name}"
-              environment-image="neutral"
-              disable-zoom
-              interaction-prompt="none"
-              shadow-intensity="0.3"
-              exposure="1.05"
-            ></model-viewer>
+            <div class="wb-medal-art">${artContent}</div>
           </div>
           <span class="wb-medal-pct">${ev.pct}%</span>
         </div>
@@ -354,7 +451,10 @@
         <div class="wb-medal-sub">${ev.seenCount}/${ev.total}${ev.unlocked && ev.achievedDate ? ' · ' + ev.achievedDate : ''}</div>
       `;
 
-      attachModelErrorFallback(card.querySelector('.wb-medal-inner'), ev.medal.name, false);
+      const artEl = card.querySelector('.wb-medal-art');
+      if (!cachedUrl && artEl) {
+        queueItems.push({ medal: ev.medal, artEl });
+      }
 
       card.onclick = () => {
         if (ev.unlocked) {
@@ -373,10 +473,19 @@
 
       gridEl.appendChild(card);
     });
+
+    pendingQueueItems = queueItems;
+    if (queueItems.length && !modal.classList.contains('open')) {
+      processThumbQueue(queueItems, runId);
+    }
   }
 
   const obs = new MutationObserver(() => {
-    if (section.classList.contains('active')) renderMedalsGrid();
+    if (section.classList.contains('active')) {
+      renderMedalsGrid();
+    } else {
+      activeQueueRun++; // Interrompe caricamenti GLB in corso se si cambia scheda
+    }
   });
   obs.observe(section, { attributes: true, attributeFilter: ['class'] });
 
