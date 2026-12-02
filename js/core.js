@@ -1487,7 +1487,8 @@ const WB_STORAGE_KEYS = {
   GEMINI_KEY: 'wb_gemini_api_key',
   XC_KEY: 'wb_xenocanto_api_key',
   PRO_AUDIO: 'wb_pro_audio_only',
-  BIRDER_STATS: 'wb_birder_stats_v1'
+  BIRDER_STATS: 'wb_birder_stats_v1',
+  MASTER_MODE: 'wb_master_mode_v1'
 };
 
 /**
@@ -1509,6 +1510,7 @@ const state = {
   autoplayVoice: true,
   sfxEnabled: true,
   proAudioOnly: true,
+  masterMode: false,
   voiceAudioDir: './audio_birdex/',
   voiceIndexByName: new Map(),
   voiceIndexLoaded: false,
@@ -1642,19 +1644,51 @@ function getDexCatalogForScope(scope) {
   return state.customNationalDex || EMBEDDED_NATIONAL_DEX;
 }
 
+function getAllCatalogSpeciesUnique() {
+  const bySci = new Map();
+  const pools = [
+    EMBEDDED_REGIONAL_DEX,
+    EMBEDDED_NATIONAL_DEX,
+    EMBEDDED_MYSTERY_DEX,
+    state.customNationalDex || [],
+    state.customRegionalDex || []
+  ];
+  pools.forEach(list => {
+    list.forEach(sp => {
+      if (!sp || !sp.sci) return;
+      const k = normSci(sp.sci);
+      if (k && !bySci.has(k)) bySci.set(k, sp);
+    });
+  });
+  return Array.from(bySci.values());
+}
+
 function isSpeciesInLifeList(sp) {
-  if (!sp || !state.lifeListSci.size) return false;
+  if (!sp) return false;
+  if (state.masterMode) return true;
+  if (!state.lifeListSci.size) return false;
   const variants = getAllSciVariants(sp.sci);
   return variants.some(v => state.lifeListSci.has(v));
 }
 
 function isSpeciesLifer(sp) {
+  if (state.masterMode) return false;
   if (!state.lifeListLoaded || !sp) return false;
   return !isSpeciesInLifeList(sp);
 }
 
 function getSeenSet() {
   const seen = new Set();
+  if (state.masterMode) {
+    getAllCatalogSpeciesUnique().forEach(sp => {
+      const k = normSci(sp.sci);
+      if (k) {
+        seen.add(k);
+        getAllSciVariants(k).forEach(v => seen.add(normSci(v)));
+      }
+    });
+    return seen;
+  }
   if (state.lifeListSci) {
     state.lifeListSci.forEach(s => {
       const k = normSci(s);
@@ -1694,6 +1728,16 @@ function getSeenMapWithDates() {
       if (k && !map.has(k)) map.set(k, '');
     });
   }
+  if (state.masterMode) {
+    getAllCatalogSpeciesUnique().forEach(sp => {
+      const k = normSci(sp.sci);
+      if (k && !map.has(k)) map.set(k, 'Master');
+      getAllSciVariants(k).forEach(v => {
+        const vk = normSci(v);
+        if (vk && !map.has(vk)) map.set(vk, 'Master');
+      });
+    });
+  }
   return map;
 }
 
@@ -1722,6 +1766,13 @@ function getLifeListEntries() {
       if (!k || bySci.has(k)) return;
       const sp = findSpeciesBySci(s) || { sci: s, it: s, en: s, code: '' };
       bySci.set(k, { sci: sp.sci || s, it: sp.it || s, lat: null, lon: null, loc: '', date: '' });
+    });
+  }
+  if (state.masterMode) {
+    getAllCatalogSpeciesUnique().forEach(sp => {
+      const k = normSci(sp.sci);
+      if (!k || bySci.has(k)) return;
+      bySci.set(k, { sci: sp.sci, it: sp.it || sp.sci, lat: null, lon: null, loc: 'Master Control', date: 'Master' });
     });
   }
   return Array.from(bySci.values()).sort((a, b) => a.it.localeCompare(b.it));
@@ -2065,11 +2116,16 @@ function updateLifeListUI() {
   const statusText = document.getElementById('lifeListStatusText');
   const count = state.lifeListSci.size;
 
-  if (badgeDot) badgeDot.classList.toggle('hidden', count === 0);
+  if (badgeDot) badgeDot.classList.toggle('hidden', !state.masterMode && count === 0);
   if (statusText) {
-    statusText.textContent = count > 0
-      ? `Life List attiva: ${count} specie salvate nel browser.`
-      : 'Nessuna Life List caricata. Importa il tuo CSV di eBird oppure prova la lista demo.';
+    if (state.masterMode) {
+      const tot = getAllCatalogSpeciesUnique().length;
+      statusText.textContent = `Master Control attivo: tutte le ${tot} specie e le 8 medaglie sbloccate${count > 0 ? ` (CSV salvato: ${count} specie)` : ''}.`;
+    } else {
+      statusText.textContent = count > 0
+        ? `Life List attiva: ${count} specie salvate nel browser.`
+        : 'Nessuna Life List caricata. Importa il tuo CSV di eBird oppure prova la lista demo.';
+    }
   }
 }
 
@@ -2132,13 +2188,14 @@ function getBirderStatsFromStorage() {
     }
   }
 
+  const allCount = state.masterMode ? getAllCatalogSpeciesUnique().length : 0;
   return {
-    birddexCount: state.lifeListSci ? state.lifeListSci.size : 0,
+    birddexCount: state.masterMode ? allCount : (state.lifeListSci ? state.lifeListSci.size : 0),
     bigYearYear: currentYear,
-    bigYearCount: bigYearCount !== null ? bigYearCount : 0,
+    bigYearCount: state.masterMode ? allCount : (bigYearCount !== null ? bigYearCount : 0),
     firstDate,
     playDays,
-    hasLifeList: Boolean(state.lifeListLoaded || (state.lifeListSci && state.lifeListSci.size > 0)),
+    hasLifeList: Boolean(state.masterMode || state.lifeListLoaded || (state.lifeListSci && state.lifeListSci.size > 0)),
     fromFallbackBox
   };
 }

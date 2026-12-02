@@ -1683,6 +1683,10 @@ window.openStickerSheet = openStickerSheet;
 
 function toggleSpeciesInLifeList(sp) {
   if (!sp) return;
+  if (state.masterMode) {
+    showToast('Master Control attivo: disattivalo nelle impostazioni per modificare singole specie');
+    return;
+  }
   const variants = getAllSciVariants(sp.sci);
   const currentlySeen = variants.some(v => state.lifeListSci.has(v));
 
@@ -1772,6 +1776,15 @@ function syncStickerSourceUI() {
     localBtn.classList.toggle('text-muted-theme', !state.useLocalStickers);
   }
   if (note) note.classList.toggle('hidden', !state.useLocalStickers);
+}
+
+function syncMasterModeUI() {
+  const btn = document.getElementById('masterModeToggleBtn');
+  if (!btn) return;
+  btn.textContent = state.masterMode ? 'ON' : 'OFF';
+  btn.setAttribute('aria-checked', state.masterMode ? 'true' : 'false');
+  btn.classList.toggle('pill-inverted', state.masterMode);
+  btn.classList.toggle('pill-outline', !state.masterMode);
 }
 
 function bindEvents() {
@@ -2084,6 +2097,19 @@ function bindEvents() {
     showToast('Life List svuotata');
   });
 
+  document.getElementById('masterModeToggleBtn')?.addEventListener('click', () => {
+    state.masterMode = !state.masterMode;
+    try {
+      localStorage.setItem(WB_STORAGE_KEYS.MASTER_MODE, state.masterMode ? '1' : '0');
+    } catch (e) {}
+    syncMasterModeUI();
+    playDexSfx(state.masterMode ? 'reveal' : 'select');
+    updateLifeListUI();
+    notifyLifeListUpdated();
+    renderAll(true);
+    showToast(state.masterMode ? 'Master Control attivo: tutto sbloccato!' : 'Master Control disattivato');
+  });
+
   document.getElementById('srcCdnBtn')?.addEventListener('click', () => {
     state.useLocalStickers = false;
     syncStickerSourceUI();
@@ -2186,6 +2212,10 @@ function init() {
     if (savedProAudio !== null) {
       state.proAudioOnly = savedProAudio === '1';
     }
+    const savedMaster = localStorage.getItem(WB_STORAGE_KEYS.MASTER_MODE);
+    if (savedMaster !== null) {
+      state.masterMode = savedMaster === '1';
+    }
     const xcInput = document.getElementById('xcApiKeyInput');
     if (xcInput) {
       xcInput.value = localStorage.getItem(WB_STORAGE_KEYS.XC_KEY) || '';
@@ -2205,6 +2235,7 @@ function init() {
   syncSfxUI();
   syncCryFilterUI();
   syncStickerSourceUI();
+  syncMasterModeUI();
   updateLifeListUI();
   bindEvents();
 
