@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
 """
-WatchBirding — Convertitore & Cifratore Schede Private (PDF / PNG / JPG -> .wbcard)
+WatchBirding — Convertitore & Cifratore Schede Private (PDF / PNG / JPG / GIF -> .wbcard)
 
 Funzionalità:
-1. Converte qualsiasi PDF o immagine (PNG/JPG/WebP) nel formato standard WatchBirding:
+1. Converte qualsiasi PDF o immagine (PNG/JPG/WebP/GIF) nel formato standard WatchBirding:
    - mode="card"   -> PNG 1016x640 (formato tessera ID-1 85.6x54mm, angoli smussati)
-   - mode="avatar" -> PNG trasparente max 640x860 con trim dei margini vuoti
-2. Cifra il PNG risultante in AES-256-GCM (PBKDF2-SHA256, 150.000 iterazioni) dentro cards/*.wbcard,
+   - mode="avatar" -> PNG o GIF animata trasparente per lo sprite Birder
+   - --remove-green -> Rimuove automaticamente lo sfondo green-screen (anche su GIF animate tramite ffmpeg)
+2. Cifra il risultato in AES-256-GCM (PBKDF2-SHA256, 150.000 iterazioni) dentro cards/*.wbcard,
    così le immagini personali restano protette anche su repository GitHub Pages pubblici.
 
-Requisiti: Python 3 + Google Chrome / Microsoft Edge installato (usa PDF.js + WebCrypto nativo).
+Requisiti: Python 3 + Chrome/Edge installato (+ ffmpeg per rimozione sfondo verde su GIF animate).
 
 Esempi d'uso:
-  # Cifra tutte le schede predefinite (assets_private/birder_avatar.png + tessera_ebn.pdf):
+  # Cifra tutte le schede predefinite con il tuo codice:
   py scripts/prepare_card.py --code IL_TUO_CODICE
+
+  # Sostituisci lo sprite Birder con una GIF animata rimuovendo lo sfondo verde:
+  py scripts/prepare_card.py --input "birder.gif" --id birder_avatar --mode avatar --remove-green --code IL_TUO_CODICE
 
   # Aggiungi una nuova tessera da PDF o PNG:
   py scripts/prepare_card.py --input "nuova_tessera.pdf" --id "tessera_custom" --title "Tessera Ente" --mode card --code IL_TUO_CODICE
@@ -21,7 +25,6 @@ Esempi d'uso:
 
 import argparse
 import base64
-import functools
 import http.server
 import json
 import os
@@ -29,6 +32,7 @@ import shutil
 import socketserver
 import subprocess
 import sys
+import tempfile
 import threading
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -82,8 +86,7 @@ async function renderSourceToCanvas(srcUrl, isPdf, mode, radius) {
     const vp = page.getViewport({ scale });
     srcCanvas.width = Math.round(vp.width);
     srcCanvas.height = Math.round(vp.height);
-    const sctx = srcCanvas.getContext('2d');
-    await page.render({ canvasContext: sctx, viewport: vp }).promise;
+    await page.render({ canvasContext: srcCanvas.getContext('2d'), viewport: vp }).promise;
   } else {
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -101,7 +104,6 @@ async function renderSourceToCanvas(srcUrl, isPdf, mode, radius) {
   const ctx = out.getContext('2d');
 
   if (mode === 'avatar') {
-    // Trim margini completamente trasparenti mantenendo le proporzioni originali
     const sw = srcCanvas.width, sh = srcCanvas.height;
     const raw = srcCanvas.getContext('2d').getImageData(0, 0, sw, sh).data;
     let minX = sw, minY = sh, maxX = -1, maxY = -1;
@@ -123,7 +125,6 @@ async function renderSourceToCanvas(srcUrl, isPdf, mode, radius) {
     out.height = Math.round(cropH * scale);
     ctx.drawImage(srcCanvas, minX, minY, cropW, cropH, 0, 0, out.width, out.height);
   } else {
-    // Formato tessera standard 1016x640 (85.6x54 mm) con angoli smussati
     const W = 1016, H = 640;
     out.width = W;
     out.height = H;
@@ -148,7 +149,7 @@ function bytesToB64(u8) {
   return btoa(bin);
 }
 
-async function encryptBytesAesGcm(plainU8, passcode) {
+async function encryptBytesAesGcm(plainU8, passcode, mime) {
   const enc = new TextEncoder();
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -166,7 +167,7 @@ async function encryptBytesAesGcm(plainU8, passcode) {
     v: 1,
     alg: 'PBKDF2-SHA256/AES-256-GCM',
     iter,
-    mime: 'image/png',
+    mime: mime || 'image/png',
     salt: bytesToB64(salt),
     iv: bytesToB64(iv),
     ct: bytesToB64(new Uint8Array(ct))
@@ -179,15 +180,25 @@ async function encryptBytesAesGcm(plainU8, passcode) {
     const job = await jobRes.json();
     const results = [];
     for (const item of job.items) {
-      const canvas = await renderSourceToCanvas(item.srcUrl, item.isPdf, item.mode, item.radius);
-      const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
-      const pngU8 = new Uint8Array(await blob.arrayBuffer());
-      const encObj = await encryptBytesAesGcm(pngU8, job.code);
+      let outU8, outW = item.width || 0, outH = item.height || 0, outMime = item.mime || 'image/png';
+      if (item.rawPassthrough) {
+        const res = await fetch(item.srcUrl);
+        outU8 = new Uint8Array(await res.arrayBuffer());
+      } else {
+        const canvas = await renderSourceToCanvas(item.srcUrl, item.isPdf, item.mode, item.radius);
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+        outU8 = new Uint8Array(await blob.arrayBuffer());
+        outW = canvas.width;
+        outH = canvas.height;
+        outMime = 'image/png';
+      }
+      const encObj = await encryptBytesAesGcm(outU8, job.code, outMime);
       results.push({
         id: item.id,
-        width: canvas.width,
-        height: canvas.height,
-        pngB64: item.savePreviewPng ? bytesToB64(pngU8) : null,
+        width: outW,
+        height: outH,
+        mime: outMime,
+        rawB64: item.savePreviewPng ? bytesToB64(outU8) : null,
         wbcard: encObj
       });
     }
@@ -204,6 +215,42 @@ def find_browser():
         if c and os.path.exists(c):
             return c
     raise RuntimeError('Chrome o Edge non trovato. Installa Google Chrome per convertire/cifrare le schede.')
+
+
+def detect_corner_green_hex(ffmpeg_bin, path):
+    p = subprocess.run(
+        [ffmpeg_bin, '-v', 'error', '-i', path, '-vframes', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
+        capture_output=True
+    )
+    if len(p.stdout) >= 3:
+        r, g, b = p.stdout[0], p.stdout[1], p.stdout[2]
+        if g > r + 25 and g > b + 25:
+            return f'0x{r:02x}{g:02x}{b:02x}'
+    return '0x52d251'
+
+
+def remove_green_screen(abs_in, tmp_dir):
+    ffmpeg_bin = shutil.which('ffmpeg')
+    if not ffmpeg_bin:
+        raise RuntimeError('ffmpeg non trovato nel PATH: necessario per --remove-green.')
+    key_hex = detect_corner_green_hex(ffmpeg_bin, abs_in)
+    is_gif = abs_in.lower().endswith('.gif')
+    if is_gif:
+        out_path = os.path.join(tmp_dir, 'clean_anim.gif')
+        vf = f'colorkey={key_hex}:0.12:0.02,split[s0][s1];[s0]palettegen=reserve_transparent=1:stats_mode=diff[p];[s1][p]paletteuse=alpha_threshold=128:dither=bayer'
+        subprocess.run([ffmpeg_bin, '-y', '-v', 'error', '-i', abs_in, '-filter_complex', vf, out_path], check=True)
+        return out_path, 'image/gif', True
+    out_path = os.path.join(tmp_dir, 'clean_frame.png')
+    subprocess.run([ffmpeg_bin, '-y', '-v', 'error', '-i', abs_in, '-vf', f'colorkey={key_hex}:0.12:0.02', out_path], check=True)
+    return out_path, 'image/png', False
+
+
+def get_gif_dimensions(path):
+    with open(path, 'rb') as f:
+        hdr = f.read(10)
+    if len(hdr) >= 10 and hdr[:3] == b'GIF':
+        return int.from_bytes(hdr[6:8], 'little'), int.from_bytes(hdr[8:10], 'little')
+    return 360, 640
 
 
 def process_items_with_browser(items, passcode):
@@ -235,7 +282,8 @@ def process_items_with_browser(items, passcode):
                     '.png': 'image/png',
                     '.jpg': 'image/jpeg',
                     '.jpeg': 'image/jpeg',
-                    '.webp': 'image/webp'
+                    '.webp': 'image/webp',
+                    '.gif': 'image/gif'
                 }.get(ext, 'application/octet-stream')
                 with open(fpath, 'rb') as f:
                     raw = f.read()
@@ -291,100 +339,112 @@ def save_manifest(manifest):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Prepara e cifra schede PDF/PNG per WatchBirding.')
+    parser = argparse.ArgumentParser(description='Prepara e cifra schede PDF/PNG/GIF per WatchBirding.')
     parser.add_argument('--code', required=True, help='Codice personale usato per cifrare/sbloccare le immagini.')
-    parser.add_argument('--input', help='File PDF/PNG/JPG singolo da convertire e aggiungere.')
+    parser.add_argument('--input', help='File PDF/PNG/JPG/GIF singolo da convertire e aggiungere.')
     parser.add_argument('--id', help='Identificativo univoco della scheda (es. tessera_ebn, birder_avatar).')
     parser.add_argument('--title', help='Titolo mostrato sopra la tessera (es. Tessera EBN Italia).')
     parser.add_argument('--subtitle', default='', help='Sottotitolo opzionale della tessera.')
     parser.add_argument('--mode', choices=['card', 'avatar'], default='card', help='Tipo di ritaglio/formato.')
     parser.add_argument('--radius', type=int, default=36, help='Raggio smussatura angoli in px per tessere (default: 36).')
-    parser.add_argument('--save-preview', action='store_true', help='Salva anche una copia PNG in chiaro in assets_private/.')
+    parser.add_argument('--remove-green', action='store_true', help='Rimuove automaticamente lo sfondo verde (supporta GIF animate).')
+    parser.add_argument('--save-preview', action='store_true', help='Salva anche una copia in chiaro in assets_private/.')
     args = parser.parse_args()
 
     os.makedirs(CARDS_DIR, exist_ok=True)
     manifest = load_manifest()
     items = []
+    tmp_dir = tempfile.mkdtemp(prefix='wb_card_')
 
-    if args.input:
-        abs_in = os.path.abspath(args.input)
-        if not os.path.exists(abs_in):
-            sys.exit(f'File non trovato: {abs_in}')
-        cid = args.id or os.path.splitext(os.path.basename(abs_in))[0].lower().replace(' ', '_')
-        items.append({
-            'id': cid,
-            'absPath': abs_in,
-            'srcUrl': '/__src/0',
-            'isPdf': abs_in.lower().endswith('.pdf'),
-            'mode': args.mode,
-            'radius': args.radius,
-            'title': args.title or cid.replace('_', ' ').title(),
-            'subtitle': args.subtitle,
-            'savePreviewPng': args.save_preview
-        })
-    else:
-        defaults = [
-            ('birder_avatar', 'assets_private/birder_avatar.png', 'avatar', 'Ritratto Birder', ''),
-            ('tessera_ebn', 'assets_private/tessera_ebn.pdf', 'card', 'Tessera EBN Italia', 'Socio Ordinario')
-        ]
-        for cid, rel, mode, title, sub in defaults:
-            abs_p = os.path.join(ROOT_DIR, rel)
-            if os.path.exists(abs_p):
-                idx = len(items)
-                items.append({
-                    'id': cid,
-                    'absPath': abs_p,
-                    'srcUrl': f'/__src/{idx}',
-                    'isPdf': abs_p.lower().endswith('.pdf'),
-                    'mode': mode,
-                    'radius': args.radius,
-                    'title': title,
-                    'subtitle': sub,
-                    'savePreviewPng': args.save_preview
-                })
-
-    if not items:
-        sys.exit('Nessun file sorgente trovato in assets_private/ e nessun --input specificato.')
-
-    results = process_items_with_browser(items, args.code)
-    meta_by_id = {it['id']: it for it in items}
-
-    for res in results:
-        cid = res['id']
-        meta = meta_by_id[cid]
-        out_wbcard = os.path.join(CARDS_DIR, f'{cid}.wbcard')
-        with open(out_wbcard, 'w', encoding='utf-8') as f:
-            json.dump(res['wbcard'], f, separators=(',', ':'))
-
-        if res.get('pngB64'):
-            os.makedirs(PRIVATE_DIR, exist_ok=True)
-            with open(os.path.join(PRIVATE_DIR, f'{cid}_normalized.png'), 'wb') as pf:
-                pf.write(base64.b64decode(res['pngB64']))
-
-        rel_file = f'./cards/{cid}.wbcard'
-        if meta['mode'] == 'avatar' or cid == 'birder_avatar':
-            manifest['avatar'] = {
+    try:
+        def build_item(cid, abs_in, mode, title, subtitle, do_green):
+            work_path = abs_in
+            mime = 'image/gif' if abs_in.lower().endswith('.gif') else 'image/png'
+            passthrough = abs_in.lower().endswith('.gif') and mode == 'avatar'
+            w = h = 0
+            if do_green:
+                work_path, mime, passthrough = remove_green_screen(abs_in, tmp_dir)
+            if passthrough:
+                w, h = get_gif_dimensions(work_path)
+            idx = len(items)
+            return {
                 'id': cid,
-                'file': rel_file,
-                'width': res['width'],
-                'height': res['height']
+                'absPath': work_path,
+                'srcUrl': f'/__src/{idx}',
+                'isPdf': work_path.lower().endswith('.pdf'),
+                'mode': mode,
+                'radius': args.radius,
+                'mime': mime,
+                'rawPassthrough': passthrough,
+                'width': w,
+                'height': h,
+                'title': title,
+                'subtitle': subtitle,
+                'savePreviewPng': args.save_preview
             }
+
+        if args.input:
+            abs_in = os.path.abspath(args.input)
+            if not os.path.exists(abs_in):
+                sys.exit(f'File non trovato: {abs_in}')
+            cid = args.id or os.path.splitext(os.path.basename(abs_in))[0].lower().replace(' ', '_')
+            items.append(build_item(cid, abs_in, args.mode, args.title or cid.replace('_', ' ').title(), args.subtitle, args.remove_green))
         else:
-            existing = [c for c in manifest.get('cards', []) if c.get('id') != cid]
-            existing.append({
-                'id': cid,
-                'title': meta['title'],
-                'subtitle': meta['subtitle'],
-                'file': rel_file,
-                'width': res['width'],
-                'height': res['height']
-            })
-            manifest['cards'] = existing
+            avatar_gif = os.path.join(ROOT_DIR, 'assets_private', 'birder_avatar.gif')
+            avatar_png = os.path.join(ROOT_DIR, 'assets_private', 'birder_avatar.png')
+            avatar_src = avatar_gif if os.path.exists(avatar_gif) else avatar_png
+            if os.path.exists(avatar_src):
+                items.append(build_item('birder_avatar', avatar_src, 'avatar', 'Ritratto Birder', '', args.remove_green))
+            ebn_pdf = os.path.join(ROOT_DIR, 'assets_private', 'tessera_ebn.pdf')
+            if os.path.exists(ebn_pdf):
+                items.append(build_item('tessera_ebn', ebn_pdf, 'card', 'Tessera EBN Italia', 'Socio Ordinario', False))
 
-        print(f"OK: {out_wbcard} ({res['width']}x{res['height']})")
+        if not items:
+            sys.exit('Nessun file sorgente trovato in assets_private/ e nessun --input specificato.')
 
-    save_manifest(manifest)
-    print(f'Manifest aggiornato: {MANIFEST_PATH}')
+        results = process_items_with_browser(items, args.code)
+        meta_by_id = {it['id']: it for it in items}
+
+        for res in results:
+            cid = res['id']
+            meta = meta_by_id[cid]
+            out_wbcard = os.path.join(CARDS_DIR, f'{cid}.wbcard')
+            with open(out_wbcard, 'w', encoding='utf-8') as f:
+                json.dump(res['wbcard'], f, separators=(',', ':'))
+
+            if res.get('rawB64'):
+                os.makedirs(PRIVATE_DIR, exist_ok=True)
+                ext = '.gif' if res.get('mime') == 'image/gif' else '.png'
+                with open(os.path.join(PRIVATE_DIR, f'{cid}_normalized{ext}'), 'wb') as pf:
+                    pf.write(base64.b64decode(res['rawB64']))
+
+            rel_file = f'./cards/{cid}.wbcard'
+            if meta['mode'] == 'avatar' or cid == 'birder_avatar':
+                manifest['avatar'] = {
+                    'id': cid,
+                    'file': rel_file,
+                    'mime': res.get('mime', 'image/png'),
+                    'width': res['width'],
+                    'height': res['height']
+                }
+            else:
+                existing = [c for c in manifest.get('cards', []) if c.get('id') != cid]
+                existing.append({
+                    'id': cid,
+                    'title': meta['title'],
+                    'subtitle': meta['subtitle'],
+                    'file': rel_file,
+                    'width': res['width'],
+                    'height': res['height']
+                })
+                manifest['cards'] = existing
+
+            print(f"OK: {out_wbcard} ({res['width']}x{res['height']}, {res.get('mime')})")
+
+        save_manifest(manifest)
+        print(f'Manifest aggiornato: {MANIFEST_PATH}')
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
 if __name__ == '__main__':

@@ -650,4 +650,15 @@
   window.addEventListener('wb:lifelist-updated', () => {
     if (section.classList.contains('active')) renderMedalsGrid();
   });
+
+  window.wbMedaglie = {
+    getSummary() {
+      const seenMap = getSeenMapWithDates();
+      const evaluated = MEDALS_DEF.map(m => evaluateMedal(m, seenMap));
+      return {
+        unlocked: evaluated.filter(e => e.unlocked).length,
+        total: evaluated.length
+      };
+    }
+  };
 })();

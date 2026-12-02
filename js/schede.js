@@ -1,9 +1,12 @@
 'use strict';
 
-/* === SEZIONE SCHEDE (SCHEDA BIRDER + TESSERA EBN CIFRATE CON CACHE ON-DEMAND) === */
+/* === SEZIONE SCHEDE (SCHEDA BIRDER + TESSERA EBN + NUOVE SCHEDE IN CACHE LOCALE) === */
 (function initWatchBirdingSchede() {
   const CACHE_NAME = 'wb-private-cards-v1';
   const CARDS_MANIFEST_URL = './cards/cards.json';
+  const CUSTOM_CARDS_CACHE_URL = '/__wb_custom_cards.json';
+  const PDFJS_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  const PDFJS_WORKER_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
   const section = document.getElementById('wbViewSchede');
   const codeInput = document.getElementById('wbSchedeCodeInput');
@@ -15,16 +18,25 @@
   const bcDexEl = document.getElementById('wbBcDex');
   const bcBigYearEl = document.getElementById('wbBcBigYear');
   const bcBigYearLabelEl = document.getElementById('wbBcBigYearLabel');
+  const bcMedalsEl = document.getElementById('wbBcMedals');
   const bcPlayTimeEl = document.getElementById('wbBcPlayTime');
   const bcStartDateEl = document.getElementById('wbBcStartDate');
   const avatarSlotEl = document.getElementById('wbBcAvatarSlot');
   const cardsRackEl = document.getElementById('wbCardsRack');
 
+  const newCardTitleEl = document.getElementById('wbNewCardTitle');
+  const newCardSubEl = document.getElementById('wbNewCardSub');
+  const newCardFileEl = document.getElementById('wbNewCardFile');
+  const newCardAddBtn = document.getElementById('wbNewCardAddBtn');
+  const newCardStatusEl = document.getElementById('wbNewCardStatus');
+
   if (!section || !avatarSlotEl || !cardsRackEl) return;
 
   let manifestData = null;
+  let customCardsMeta = [];
   let unlockedAssets = new Map(); // id -> objectURL
   let isUnlocked = false;
+  let pdfJsPromise = null;
 
   const MONTHS_IT = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
 
@@ -46,6 +58,12 @@
       bcBigYearEl.textContent = stats.fromFallbackBox && stats.bigYearCount === 0
         ? '0 (Ricarica CSV)'
         : String(stats.bigYearCount);
+    }
+    if (bcMedalsEl) {
+      const med = window.wbMedaglie && typeof window.wbMedaglie.getSummary === 'function'
+        ? window.wbMedaglie.getSummary()
+        : { unlocked: 0, total: 8 };
+      bcMedalsEl.textContent = `${med.unlocked} / ${med.total}`;
     }
     if (bcPlayTimeEl) {
       bcPlayTimeEl.textContent = stats.playDays !== null ? `${stats.playDays} giorni` : '—';
@@ -92,6 +110,12 @@
     return manifestData;
   }
 
+  function escapeCardHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
   function renderAvatarAndCards() {
     if (isUnlocked && unlockedAssets.has('birder_avatar')) {
       avatarSlotEl.innerHTML = `<img src="${unlockedAssets.get('birder_avatar')}" alt="Davide Cattaneo" />`;
@@ -107,38 +131,77 @@
       `;
     }
 
-    const cardsList = (manifestData && Array.isArray(manifestData.cards) && manifestData.cards.length)
+    const baseCards = (manifestData && Array.isArray(manifestData.cards) && manifestData.cards.length)
       ? manifestData.cards
       : [{ id: 'tessera_ebn', title: 'Tessera EBN Italia', subtitle: 'Socio Ordinario' }];
 
-    cardsRackEl.innerHTML = cardsList.map(c => {
-      const url = isUnlocked ? unlockedAssets.get(c.id) : '';
+    const allCards = [
+      ...baseCards.map(c => ({ ...c, isCustom: false })),
+      ...customCardsMeta.map(c => ({ ...c, isCustom: true }))
+    ];
+
+    cardsRackEl.innerHTML = allCards.map(c => {
+      const url = unlockedAssets.get(c.id) || '';
       const body = url
-        ? `<img class="wb-ext-card-img" src="${url}" alt="${c.title}" />`
+        ? `<img class="wb-ext-card-img" src="${url}" alt="${escapeCardHtml(c.title)}" />`
         : `
           <div class="wb-ext-card-locked">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
               <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
             </svg>
-            <div style="font-size:12px;font-weight:700;">${c.title}</div>
+            <div style="font-size:12px;font-weight:700;">${escapeCardHtml(c.title)}</div>
             <div style="font-size:10.5px;opacity:.72;">Immagine cifrata: inserisci il codice per caricarla nella cache locale</div>
           </div>
         `;
+      const rightMeta = c.isCustom
+        ? `<span style="display:inline-flex;align-items:center;gap:6px;"><span>${escapeCardHtml(c.subtitle || '')}</span><button type="button" class="wb-card-del-btn" data-del-custom-card="${escapeCardHtml(c.id)}" title="Rimuovi scheda">✕</button></span>`
+        : `<span>${escapeCardHtml(c.subtitle || '')}</span>`;
+
       return `
         <div class="wb-card-slot-wrap">
           <div class="wb-card-slot-label">
-            <span>${c.title}</span>
-            <span>${c.subtitle || ''}</span>
+            <span>${escapeCardHtml(c.title)}</span>
+            ${rightMeta}
           </div>
           <div class="wb-id-card-frame">${body}</div>
         </div>
       `;
     }).join('');
 
-    if (lockBtn) lockBtn.classList.toggle('hidden', !isUnlocked);
+    cardsRackEl.querySelectorAll('[data-del-custom-card]').forEach(btn => {
+      btn.onclick = () => removeCustomCard(btn.getAttribute('data-del-custom-card'));
+    });
+
+    if (lockBtn) lockBtn.classList.toggle('hidden', !isUnlocked && customCardsMeta.length === 0);
     if (unlockBtn) unlockBtn.classList.toggle('hidden', isUnlocked);
     if (codeInput) codeInput.classList.toggle('hidden', isUnlocked);
+  }
+
+  async function saveCustomCardsMeta(cache) {
+    if (!cache) return;
+    await cache.put(
+      CUSTOM_CARDS_CACHE_URL,
+      new Response(JSON.stringify(customCardsMeta), { headers: { 'Content-Type': 'application/json' } })
+    );
+  }
+
+  async function removeCustomCard(cardId) {
+    if (!cardId) return;
+    customCardsMeta = customCardsMeta.filter(c => c.id !== cardId);
+    const oldUrl = unlockedAssets.get(cardId);
+    if (oldUrl) {
+      URL.revokeObjectURL(oldUrl);
+      unlockedAssets.delete(cardId);
+    }
+    if ('caches' in window) {
+      try {
+        const cache = await caches.open(CACHE_NAME);
+        await cache.delete(`/__wb_unlocked/${cardId}`);
+        await saveCustomCardsMeta(cache);
+      } catch (_) {}
+    }
+    renderAvatarAndCards();
   }
 
   async function tryRestoreFromCache() {
@@ -146,27 +209,34 @@
     try {
       const exists = await caches.has(CACHE_NAME);
       if (!exists) return false;
-      const manifest = await loadManifest();
+      const manifest = await loadManifest().catch(() => ({ avatar: null, cards: [] }));
       const cache = await caches.open(CACHE_NAME);
       const keys = await cache.keys();
       if (!keys.length) return false;
 
-      const targets = [];
-      if (manifest.avatar) targets.push(manifest.avatar);
-      (manifest.cards || []).forEach(c => targets.push(c));
+      const customMetaRes = await cache.match(CUSTOM_CARDS_CACHE_URL);
+      if (customMetaRes) {
+        const parsed = await customMetaRes.json().catch(() => []);
+        if (Array.isArray(parsed)) customCardsMeta = parsed;
+      }
 
-      let restored = 0;
+      const targets = [];
+      if (manifest.avatar) targets.push({ id: manifest.avatar.id, isBase: true });
+      (manifest.cards || []).forEach(c => targets.push({ id: c.id, isBase: true }));
+      customCardsMeta.forEach(c => targets.push({ id: c.id, isBase: false }));
+
+      let restoredBase = 0;
       for (const item of targets) {
-        const match = await cache.match(`/__wb_unlocked/${item.id}.png`);
+        const match = (await cache.match(`/__wb_unlocked/${item.id}`)) || (await cache.match(`/__wb_unlocked/${item.id}.png`));
         if (match) {
           const blob = await match.blob();
           unlockedAssets.set(item.id, URL.createObjectURL(blob));
-          restored++;
+          if (item.isBase) restoredBase++;
         }
       }
-      if (restored > 0) {
-        isUnlocked = true;
-        if (authStatusEl) authStatusEl.textContent = 'Immagini sbloccate dalla cache locale del dispositivo.';
+      if (restoredBase > 0 || customCardsMeta.length > 0) {
+        isUnlocked = restoredBase > 0;
+        if (authStatusEl && isUnlocked) authStatusEl.textContent = 'Immagini sbloccate dalla cache locale del dispositivo.';
         renderAvatarAndCards();
         return true;
       }
@@ -198,14 +268,21 @@
         const plainBlob = await decryptWbCardBlob(encJson, code);
         if (cache) {
           await cache.put(
-            `/__wb_unlocked/${item.id}.png`,
-            new Response(plainBlob, { headers: { 'Content-Type': 'image/png' } })
+            `/__wb_unlocked/${item.id}`,
+            new Response(plainBlob, { headers: { 'Content-Type': encJson.mime || 'image/png' } })
           );
         }
         nextMap.set(item.id, URL.createObjectURL(plainBlob));
       }
 
-      unlockedAssets.forEach(u => URL.revokeObjectURL(u));
+      // Preserva eventuali schede custom già caricate in questa sessione
+      customCardsMeta.forEach(c => {
+        if (unlockedAssets.has(c.id)) nextMap.set(c.id, unlockedAssets.get(c.id));
+      });
+      unlockedAssets.forEach((u, k) => {
+        if (!customCardsMeta.some(c => c.id === k)) URL.revokeObjectURL(u);
+      });
+
       unlockedAssets = nextMap;
       isUnlocked = true;
       if (codeInput) codeInput.value = '';
@@ -220,6 +297,7 @@
   async function lockAndClearCache() {
     unlockedAssets.forEach(u => URL.revokeObjectURL(u));
     unlockedAssets.clear();
+    customCardsMeta = [];
     isUnlocked = false;
     if ('caches' in window) {
       try { await caches.delete(CACHE_NAME); } catch (_) {}
@@ -229,8 +307,124 @@
     if (typeof playDexSfx === 'function') { try { playDexSfx('tick'); } catch (_) {} }
   }
 
+  /* === CONVERSIONE IN-BROWSER PNG/JPG/PDF -> TESSERA 1016x640 CON ANGOLI SMUSSATI === */
+  function ensurePdfJs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (pdfJsPromise) return pdfJsPromise;
+    pdfJsPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = PDFJS_CDN;
+      s.onload = () => {
+        if (window.pdfjsLib) {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_CDN;
+          resolve(window.pdfjsLib);
+        } else {
+          reject(new Error('PDF.js non disponibile'));
+        }
+      };
+      s.onerror = () => reject(new Error('Errore caricamento PDF.js'));
+      document.head.appendChild(s);
+    });
+    return pdfJsPromise;
+  }
+
+  function drawRoundedCardCanvas(srcCanvas) {
+    const W = 1016, H = 640, R = 36;
+    const out = document.createElement('canvas');
+    out.width = W;
+    out.height = H;
+    const ctx = out.getContext('2d');
+    ctx.beginPath();
+    ctx.moveTo(R, 0);
+    ctx.lineTo(W - R, 0);
+    ctx.quadraticCurveTo(W, 0, W, R);
+    ctx.lineTo(W, H - R);
+    ctx.quadraticCurveTo(W, H, W - R, H);
+    ctx.lineTo(R, H);
+    ctx.quadraticCurveTo(0, H, 0, H - R);
+    ctx.lineTo(0, R);
+    ctx.quadraticCurveTo(0, 0, R, 0);
+    ctx.closePath();
+    ctx.clip();
+
+    const scale = Math.max(W / srcCanvas.width, H / srcCanvas.height);
+    const dw = srcCanvas.width * scale;
+    const dh = srcCanvas.height * scale;
+    ctx.drawImage(srcCanvas, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    return out;
+  }
+
+  async function convertUploadedFileToCardBlob(file) {
+    const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+    const srcCanvas = document.createElement('canvas');
+    if (isPdf) {
+      const pdfjs = await ensurePdfJs();
+      const buf = await file.arrayBuffer();
+      const pdf = await pdfjs.getDocument({ data: buf }).promise;
+      const page = await pdf.getPage(1);
+      const baseVp = page.getViewport({ scale: 1 });
+      const scale = Math.max(2, (1016 * 2) / baseVp.width);
+      const vp = page.getViewport({ scale });
+      srcCanvas.width = Math.round(vp.width);
+      srcCanvas.height = Math.round(vp.height);
+      await page.render({ canvasContext: srcCanvas.getContext('2d'), viewport: vp }).promise;
+    } else {
+      const objUrl = URL.createObjectURL(file);
+      try {
+        const img = new Image();
+        await new Promise((res, rej) => {
+          img.onload = res;
+          img.onerror = () => rej(new Error('Immagine non valida'));
+          img.src = objUrl;
+        });
+        srcCanvas.width = img.naturalWidth;
+        srcCanvas.height = img.naturalHeight;
+        srcCanvas.getContext('2d').drawImage(img, 0, 0);
+      } finally {
+        URL.revokeObjectURL(objUrl);
+      }
+    }
+    const cardCanvas = drawRoundedCardCanvas(srcCanvas);
+    return new Promise((resolve, reject) => {
+      cardCanvas.toBlob(b => (b ? resolve(b) : reject(new Error('Errore conversione PNG'))), 'image/png');
+    });
+  }
+
+  async function addCustomCardFromUI() {
+    const file = newCardFileEl && newCardFileEl.files && newCardFileEl.files[0];
+    if (!file) {
+      if (newCardStatusEl) newCardStatusEl.textContent = 'Seleziona prima un file PNG, JPG o PDF.';
+      return;
+    }
+    const baseName = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+    const title = (newCardTitleEl?.value || '').trim() || baseName || 'Nuova scheda';
+    const subtitle = (newCardSubEl?.value || '').trim();
+    const id = 'custom_' + Date.now();
+
+    if (newCardStatusEl) newCardStatusEl.textContent = 'Conversione e formattazione tessera...';
+    try {
+      const blob = await convertUploadedFileToCardBlob(file);
+      customCardsMeta.push({ id, title, subtitle });
+      unlockedAssets.set(id, URL.createObjectURL(blob));
+      if ('caches' in window) {
+        const cache = await caches.open(CACHE_NAME);
+        await cache.put(`/__wb_unlocked/${id}`, new Response(blob, { headers: { 'Content-Type': 'image/png' } }));
+        await saveCustomCardsMeta(cache);
+      }
+      if (newCardTitleEl) newCardTitleEl.value = '';
+      if (newCardSubEl) newCardSubEl.value = '';
+      if (newCardFileEl) newCardFileEl.value = '';
+      if (newCardStatusEl) newCardStatusEl.textContent = `Scheda "${title}" aggiunta in cache locale.`;
+      renderAvatarAndCards();
+      if (typeof playDexSfx === 'function') { try { playDexSfx('select'); } catch (_) {} }
+    } catch (err) {
+      if (newCardStatusEl) newCardStatusEl.textContent = `Errore: ${err.message || 'file non supportato'}`;
+    }
+  }
+
   if (unlockBtn) unlockBtn.onclick = unlockWithCode;
   if (lockBtn) lockBtn.onclick = lockAndClearCache;
+  if (newCardAddBtn) newCardAddBtn.onclick = addCustomCardFromUI;
   if (codeInput) {
     codeInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {

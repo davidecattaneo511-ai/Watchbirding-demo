@@ -24,17 +24,17 @@
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
 
   <!-- Stili modulari (ordine di cascata preservato) -->
-  <link rel="stylesheet" href="./css/base.css?v=20261202-2" />
-  <link rel="stylesheet" href="./css/birddex.css?v=20261202-2" />
-  <link rel="stylesheet" href="./css/scanner.css?v=20261202-2" />
-  <link rel="stylesheet" href="./css/nav.css?v=20261202-2" />
-  <link rel="stylesheet" href="./css/radio.css?v=20261202-2" />
-  <link rel="stylesheet" href="./css/radar.css?v=20261202-2" />
-  <link rel="stylesheet" href="./css/map.css?v=20261202-2" />
-  <link rel="stylesheet" href="./css/squadra.css?v=20261202-2" />
-  <link rel="stylesheet" href="./css/medaglie.css?v=20261202-2" />
-  <link rel="stylesheet" href="./css/phylo.css?v=20261202-2" />
-  <link rel="stylesheet" href="./css/schede.css?v=20261202-2" />
+  <link rel="stylesheet" href="./css/base.css?v=20261202-3" />
+  <link rel="stylesheet" href="./css/birddex.css?v=20261202-3" />
+  <link rel="stylesheet" href="./css/scanner.css?v=20261202-3" />
+  <link rel="stylesheet" href="./css/nav.css?v=20261202-3" />
+  <link rel="stylesheet" href="./css/radio.css?v=20261202-3" />
+  <link rel="stylesheet" href="./css/radar.css?v=20261202-3" />
+  <link rel="stylesheet" href="./css/map.css?v=20261202-3" />
+  <link rel="stylesheet" href="./css/squadra.css?v=20261202-3" />
+  <link rel="stylesheet" href="./css/medaglie.css?v=20261202-3" />
+  <link rel="stylesheet" href="./css/phylo.css?v=20261202-3" />
+  <link rel="stylesheet" href="./css/schede.css?v=20261202-3" />
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- ==================== HEADER ==================== -->
@@ -1053,6 +1053,10 @@
                 <span id="wbBcBigYearLabel" class="wb-bc-k">BIG YEAR</span>
                 <span id="wbBcBigYear" class="wb-bc-v">0</span>
               </div>
+              <div class="wb-bc-row">
+                <span class="wb-bc-k">MEDAGLIE</span>
+                <span id="wbBcMedals" class="wb-bc-v">0 / 8</span>
+              </div>
             </div>
             <div id="wbBcAvatarSlot" class="wb-bc-avatar-box"></div>
           </div>
@@ -1070,8 +1074,25 @@
         </div>
       </div>
 
-      <!-- 2. Tessera EBN & eventuali nuove tessere aggiunte con prepare_card.py -->
+      <!-- 2. Tessera EBN & eventuali nuove tessere -->
       <div id="wbCardsRack" class="wb-schede-stack" style="width:100%;margin-top:0;"></div>
+
+      <!-- 3. Aggiungi nuova scheda (PNG / JPG / PDF -> formato ID-1 arrotondato in cache locale) -->
+      <div class="wb-schede-add-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <strong style="font-size:12.5px;">Aggiungi nuova scheda</strong>
+          <span style="font-size:10px;opacity:.65;font-family:monospace;">PNG · JPG · PDF</span>
+        </div>
+        <div class="wb-schede-add-grid">
+          <input id="wbNewCardTitle" type="text" class="wb-schede-add-input" placeholder="Titolo (es. Tessera LIPU)" autocomplete="off" />
+          <input id="wbNewCardSub" type="text" class="wb-schede-add-input" placeholder="Sottotitolo (es. Socio 2027)" autocomplete="off" />
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <input id="wbNewCardFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" style="flex:1 1 180px;min-width:0;font-size:11px;" />
+          <button id="wbNewCardAddBtn" type="button" class="wb-map-pill active">+ Aggiungi scheda</button>
+        </div>
+        <div id="wbNewCardStatus" style="font-size:10.5px;opacity:.72;font-family:monospace;">Verrà ritagliata con angoli smussati (1016×640) nella tua cache locale.</div>
+      </div>
     </div>
   </div>
 </section>
@@ -1181,17 +1202,17 @@
 </div>
 
   <!-- ==================== MODULI APPLICAZIONE (ORDINE DIPENDENZE) ==================== -->
-  <script src="./js/core.js?v=20261202-2"></script>
-  <script src="./js/birddex.js?v=20261202-2"></script>
-  <script src="./js/scanner.js?v=20261202-2"></script>
-  <script src="./js/nav.js?v=20261202-2"></script>
-  <script src="./js/radio.js?v=20261202-2"></script>
-  <script src="./js/radar.js?v=20261202-2"></script>
-  <script src="./js/map.js?v=20261202-2"></script>
-  <script src="./js/squadra.js?v=20261202-2"></script>
-  <script src="./js/medaglie.js?v=20261202-2"></script>
-  <script src="./js/phylo.js?v=20261202-2"></script>
-  <script src="./js/schede.js?v=20261202-2"></script>
+  <script src="./js/core.js?v=20261202-3"></script>
+  <script src="./js/birddex.js?v=20261202-3"></script>
+  <script src="./js/scanner.js?v=20261202-3"></script>
+  <script src="./js/nav.js?v=20261202-3"></script>
+  <script src="./js/radio.js?v=20261202-3"></script>
+  <script src="./js/radar.js?v=20261202-3"></script>
+  <script src="./js/map.js?v=20261202-3"></script>
+  <script src="./js/squadra.js?v=20261202-3"></script>
+  <script src="./js/medaglie.js?v=20261202-3"></script>
+  <script src="./js/phylo.js?v=20261202-3"></script>
+  <script src="./js/schede.js?v=20261202-3"></script>
   <script>
     if ('serviceWorker' in navigator && /^https?:$/i.test(location.protocol)) {
       var hadCtrl = Boolean(navigator.serviceWorker.controller);

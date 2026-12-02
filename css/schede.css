@@ -80,28 +80,28 @@
     background: #1d1d1b;
   }
 
-  /* === SCHEDA BIRDER (ispirata alla Scheda Allenatore, stile WatchBirding) === */
+  /* === SCHEDA BIRDER (stile monocromatico bianco/nero WatchBirding, stessa misura EBN) === */
   .wb-birder-card {
-    background: linear-gradient(135deg, #4b8fe2 0%, #6ba8ee 52%, #3f7fd2 100%);
-    color: #111827;
-    padding: clamp(10px, 2.8vw, 15px);
+    background: linear-gradient(150deg, #ffffff 0%, #f3f3ef 100%);
+    color: #181817;
+    padding: clamp(9px, 2.4vw, 13px) clamp(11px, 2.8vw, 15px);
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: clamp(5px, 1.4vw, 8px);
-    border: 3px solid #f4f1e6;
-    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.15), inset 0 0 0 1.5px rgba(24, 24, 23, 0.35);
+    gap: clamp(4px, 1.1vw, 6px);
+    border: 1.5px solid #181817;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.08);
     user-select: none;
   }
   [data-theme="dark"] .wb-birder-card {
-    background: linear-gradient(135deg, #1b283b 0%, #263850 52%, #172334 100%);
-    color: #f3f4f6;
-    border-color: #2f2f2c;
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48), inset 0 0 0 1.5px rgba(255, 255, 255, 0.18);
+    background: linear-gradient(150deg, #1d1d1b 0%, #121211 100%);
+    color: #f5f5f2;
+    border-color: rgba(245, 245, 242, 0.28);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
   }
 
-  /* Watermark circolare stile Trainer Card sullo sfondo */
+  /* Watermark circolare monocromatico sullo sfondo */
   .wb-birder-card::before {
     content: "";
     position: absolute;
@@ -110,11 +110,11 @@
     width: 68%;
     aspect-ratio: 1 / 1;
     border-radius: 50%;
-    border: 22px solid rgba(255, 255, 255, 0.16);
+    border: 20px solid rgba(24, 24, 23, 0.045);
     pointer-events: none;
   }
   [data-theme="dark"] .wb-birder-card::before {
-    border-color: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.045);
   }
 
   .wb-bc-top {
@@ -129,28 +129,37 @@
   .wb-bc-title-pill {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: #181817;
+    color: #f5f5f2;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: clamp(10px, 2.8vw, 12px);
+    font-size: clamp(9.5px, 2.5vw, 11px);
     font-weight: 800;
     letter-spacing: 0.08em;
-    color: #ffffff;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+  }
+  [data-theme="dark"] .wb-bc-title-pill {
+    background: #f5f5f2;
+    color: #181817;
   }
 
   .wb-bc-star {
-    color: #fde047;
-    font-size: clamp(13px, 3.2vw, 16px);
+    color: #181817;
+    font-size: clamp(12px, 3vw, 15px);
     line-height: 1;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    opacity: 0.78;
+  }
+  [data-theme="dark"] .wb-bc-star {
+    color: #f5f5f2;
   }
 
   .wb-bc-mid {
     position: relative;
     z-index: 1;
     display: grid;
-    grid-template-columns: 1.55fr 1fr;
-    gap: clamp(8px, 2.2vw, 12px);
+    grid-template-columns: 1.62fr 1fr;
+    gap: clamp(8px, 2vw, 11px);
     align-items: stretch;
     flex: 1 1 auto;
     min-height: 0;
@@ -160,7 +169,7 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: clamp(4px, 1vw, 6px);
+    gap: clamp(3px, 0.8vw, 5px);
   }
 
   .wb-bc-row {
@@ -168,30 +177,29 @@
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    padding: clamp(3px, 0.8vw, 5px) clamp(8px, 2vw, 11px);
+    padding: clamp(2px, 0.65vw, 4px) clamp(8px, 1.8vw, 10px);
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.68);
-    backdrop-filter: blur(4px);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    background: rgba(24, 24, 23, 0.05);
+    border: 1px solid rgba(24, 24, 23, 0.1);
     min-width: 0;
   }
   [data-theme="dark"] .wb-bc-row {
-    background: rgba(15, 23, 42, 0.68);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.12);
   }
 
   .wb-bc-k {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: clamp(8.5px, 2.3vw, 10.5px);
+    font-size: clamp(8px, 2.15vw, 10px);
     font-weight: 700;
     letter-spacing: 0.04em;
-    opacity: 0.78;
+    opacity: 0.68;
     white-space: nowrap;
   }
 
   .wb-bc-v {
     font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-size: clamp(9.5px, 2.6vw, 12px);
+    font-size: clamp(9px, 2.4vw, 11.5px);
     font-weight: 800;
     text-align: right;
     overflow: hidden;
@@ -201,8 +209,8 @@
 
   .wb-bc-avatar-box {
     border-radius: 12px;
-    background: rgba(255, 255, 255, 0.32);
-    border: 1.5px solid rgba(255, 255, 255, 0.46);
+    background: rgba(24, 24, 23, 0.04);
+    border: 1px solid rgba(24, 24, 23, 0.14);
     display: flex;
     align-items: flex-end;
     justify-content: center;
@@ -212,8 +220,8 @@
     padding: 4px 4px 0;
   }
   [data-theme="dark"] .wb-bc-avatar-box {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.16);
   }
 
   .wb-bc-avatar-box img {
@@ -222,7 +230,7 @@
     object-fit: contain;
     object-position: bottom center;
     display: block;
-    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.22));
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.18));
   }
 
   .wb-bc-avatar-locked {
@@ -235,13 +243,11 @@
     gap: 4px;
     text-align: center;
     padding: 6px;
-    color: rgba(17, 24, 39, 0.65);
+    color: inherit;
+    opacity: 0.55;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 9px;
     font-weight: 700;
-  }
-  [data-theme="dark"] .wb-bc-avatar-locked {
-    color: rgba(243, 244, 246, 0.6);
   }
 
   .wb-bc-bottom {
@@ -249,7 +255,7 @@
     z-index: 1;
     display: flex;
     flex-direction: column;
-    gap: clamp(4px, 1vw, 6px);
+    gap: clamp(3px, 0.8vw, 5px);
   }
 
   /* === TESSERA EBN & ALTRE SCHEDE === */
@@ -278,5 +284,58 @@
     opacity: 0.72;
   }
   [data-theme="dark"] .wb-ext-card-locked {
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+
+  .wb-card-del-btn {
+    border: 1px solid rgba(24, 24, 23, 0.2);
+    background: transparent;
+    color: inherit;
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-size: 9.5px;
+    font-weight: 700;
+    cursor: pointer;
+    opacity: 0.75;
+  }
+  [data-theme="dark"] .wb-card-del-btn {
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+
+  .wb-schede-add-box {
+    width: 100%;
+    max-width: 440px;
+    border: 1.5px dashed rgba(24, 24, 23, 0.22);
+    border-radius: 18px;
+    padding: 14px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: rgba(24, 24, 23, 0.02);
+  }
+  [data-theme="dark"] .wb-schede-add-box {
+    border-color: rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .wb-schede-add-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .wb-schede-add-input {
+    width: 100%;
+    min-width: 0;
+    height: 34px;
+    padding: 0 11px;
+    border-radius: 10px;
+    border: 1px solid rgba(24, 24, 23, 0.18);
+    background: var(--bg, #ffffff);
+    color: inherit;
+    font-size: 12px;
+    box-sizing: border-box;
+  }
+  [data-theme="dark"] .wb-schede-add-input {
+    background: #181817;
     border-color: rgba(255, 255, 255, 0.22);
   }
