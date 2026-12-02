@@ -24,17 +24,17 @@
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
 
   <!-- Stili modulari (ordine di cascata preservato) -->
-  <link rel="stylesheet" href="./css/base.css" />
-  <link rel="stylesheet" href="./css/birddex.css" />
-  <link rel="stylesheet" href="./css/scanner.css" />
-  <link rel="stylesheet" href="./css/nav.css" />
-  <link rel="stylesheet" href="./css/radio.css" />
-  <link rel="stylesheet" href="./css/radar.css" />
-  <link rel="stylesheet" href="./css/map.css" />
-  <link rel="stylesheet" href="./css/squadra.css" />
-  <link rel="stylesheet" href="./css/medaglie.css" />
-  <link rel="stylesheet" href="./css/phylo.css" />
-  <link rel="stylesheet" href="./css/schede.css" />
+  <link rel="stylesheet" href="./css/base.css?v=20261202-2" />
+  <link rel="stylesheet" href="./css/birddex.css?v=20261202-2" />
+  <link rel="stylesheet" href="./css/scanner.css?v=20261202-2" />
+  <link rel="stylesheet" href="./css/nav.css?v=20261202-2" />
+  <link rel="stylesheet" href="./css/radio.css?v=20261202-2" />
+  <link rel="stylesheet" href="./css/radar.css?v=20261202-2" />
+  <link rel="stylesheet" href="./css/map.css?v=20261202-2" />
+  <link rel="stylesheet" href="./css/squadra.css?v=20261202-2" />
+  <link rel="stylesheet" href="./css/medaglie.css?v=20261202-2" />
+  <link rel="stylesheet" href="./css/phylo.css?v=20261202-2" />
+  <link rel="stylesheet" href="./css/schede.css?v=20261202-2" />
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- ==================== HEADER ==================== -->
@@ -1181,20 +1181,29 @@
 </div>
 
   <!-- ==================== MODULI APPLICAZIONE (ORDINE DIPENDENZE) ==================== -->
-  <script src="./js/core.js"></script>
-  <script src="./js/birddex.js"></script>
-  <script src="./js/scanner.js"></script>
-  <script src="./js/nav.js"></script>
-  <script src="./js/radio.js"></script>
-  <script src="./js/radar.js"></script>
-  <script src="./js/map.js"></script>
-  <script src="./js/squadra.js"></script>
-  <script src="./js/medaglie.js"></script>
-  <script src="./js/phylo.js"></script>
-  <script src="./js/schede.js"></script>
+  <script src="./js/core.js?v=20261202-2"></script>
+  <script src="./js/birddex.js?v=20261202-2"></script>
+  <script src="./js/scanner.js?v=20261202-2"></script>
+  <script src="./js/nav.js?v=20261202-2"></script>
+  <script src="./js/radio.js?v=20261202-2"></script>
+  <script src="./js/radar.js?v=20261202-2"></script>
+  <script src="./js/map.js?v=20261202-2"></script>
+  <script src="./js/squadra.js?v=20261202-2"></script>
+  <script src="./js/medaglie.js?v=20261202-2"></script>
+  <script src="./js/phylo.js?v=20261202-2"></script>
+  <script src="./js/schede.js?v=20261202-2"></script>
   <script>
     if ('serviceWorker' in navigator && /^https?:$/i.test(location.protocol)) {
-      navigator.serviceWorker.register('./sw.js').catch(function () {});
+      var hadCtrl = Boolean(navigator.serviceWorker.controller);
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (hadCtrl && !window.__wbSwReloaded) {
+          window.__wbSwReloaded = true;
+          location.reload();
+        }
+      });
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        if (reg && typeof reg.update === 'function') reg.update();
+      }).catch(function () {});
     }
   </script>
 </body>

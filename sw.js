@@ -1,5 +1,5 @@
 
-const CACHE_NAME = 'watchbirding-offline-v8';
+const CACHE_NAME = 'watchbirding-offline-v9';
 const PRIVATE_CARDS_CACHE = 'wb-private-cards-v1';
 
 const CORE_ASSETS = [
@@ -51,7 +51,7 @@ self.addEventListener('fetch', (event) => {
 
   if (isCodeOrDoc) {
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, { cache: 'no-cache' })
         .then((response) => {
           if (response && response.status === 200) {
             const copy = response.clone();
