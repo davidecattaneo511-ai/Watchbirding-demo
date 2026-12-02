@@ -300,6 +300,7 @@
   function destroyThumbCaptureViewer() {
     if (thumbCaptureMv) {
       thumbCaptureMv.removeAttribute('src');
+      thumbCaptureMv.src = '';
       thumbCaptureMv.remove();
       thumbCaptureMv = null;
     }
@@ -459,17 +460,16 @@
         loadHandled = true;
         if (typeof modalMv.updateFraming === 'function') await modalMv.updateFraming();
         if (typeof modalMv.jumpCameraToGoal === 'function') modalMv.jumpCameraToGoal();
-        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
         if (disposed) return;
         modalModelReady = true;
         tryRevealModalModel();
       };
-      modalMv.addEventListener('model-visibility', (e) => {
-        if (e && e.detail && e.detail.visible) markModelPainted();
-      });
-      modalMv.addEventListener('load', () => {
+      if (modalMv.loaded) {
         markModelPainted();
-      }, { once: true });
+      } else {
+        modalMv.addEventListener('load', markModelPainted, { once: true });
+      }
     }
     attachModelErrorFallback(mmStageIn, ev.medal.name, true, () => {
       modalModelReady = true;
@@ -551,8 +551,11 @@
       modal.classList.remove('is-flying', 'is-entering');
       if (fromArtEl) fromArtEl.style.visibility = '';
       if (modalMv) {
-        modalMv.setAttribute('rotation-per-second', '35deg');
-        modalMv.setAttribute('auto-rotate', '');
+        requestAnimationFrame(() => {
+          if (!modal.classList.contains('open')) return;
+          modalMv.setAttribute('rotation-per-second', '35deg');
+          modalMv.setAttribute('auto-rotate', '');
+        });
       }
     };
 
@@ -569,7 +572,12 @@
   function closeMedalModal() {
     cleanupActiveFly(true);
     modal.classList.remove('open', 'is-entering', 'is-flying');
-    mmStageIn.innerHTML = ''; // Libera subito il contesto WebGL su iOS
+    const prevMv = mmStageIn.querySelector('model-viewer');
+    if (prevMv) {
+      prevMv.removeAttribute('auto-rotate');
+      prevMv.removeAttribute('src');
+    }
+    mmStageIn.innerHTML = ''; // Libera subito il contesto WebGL su iOS e Chrome
     if (section.classList.contains('active') && pendingQueueItems.length) {
       const remaining = pendingQueueItems.filter(it => !medalThumbCache.has(it.medal.id) && document.body.contains(it.artEl));
       if (remaining.length) {

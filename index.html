@@ -34,6 +34,7 @@
   <link rel="stylesheet" href="./css/squadra.css" />
   <link rel="stylesheet" href="./css/medaglie.css" />
   <link rel="stylesheet" href="./css/phylo.css" />
+  <link rel="stylesheet" href="./css/schede.css" />
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- ==================== HEADER ==================== -->
@@ -1006,6 +1007,75 @@
   </div>
 </section>
 
+<!-- Vista SCHEDE (Scheda Birder + Tessera EBN cifrate) -->
+<section id="wbViewSchede" class="wb-extra-view">
+  <div class="wb-card-panel">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
+      <h2 style="font-size:18px;font-weight:800;margin:0;">Schede</h2>
+      <button id="wbSchedeCsvBtn" type="button" class="wb-map-pill" style="font-size:11px;">Importa MyEBirdData.csv</button>
+    </div>
+    <p style="font-size:12px;opacity:.72;margin:4px 0 0;">I dati derivano dal tuo <code>MyEBirdData.csv</code>; le immagini personali restano cifrate e vanno in cache solo dopo aver inserito il codice.</p>
+
+    <div class="wb-schede-auth">
+      <input id="wbSchedeCodeInput" type="password" class="wb-schede-code-in" placeholder="Inserisci codice personale..." autocomplete="off" />
+      <button id="wbSchedeUnlockBtn" type="button" class="wb-map-pill active">Sblocca</button>
+      <button id="wbSchedeLockBtn" type="button" class="wb-map-pill hidden">🔒 Blocca &amp; svuota cache</button>
+    </div>
+    <div id="wbSchedeAuthStatus" style="font-size:11px;opacity:.7;margin-top:6px;font-family:monospace;">Immagini protette (non caricate in cache).</div>
+
+    <div class="wb-schede-stack">
+      <!-- 1. Scheda Birder (disposizione stile Scheda Allenatore, stesse misure della Tessera EBN) -->
+      <div class="wb-card-slot-wrap">
+        <div class="wb-card-slot-label">
+          <span>Scheda Birder</span>
+          <span>eBird Life List</span>
+        </div>
+        <div class="wb-id-card-frame wb-birder-card">
+          <div class="wb-bc-top">
+            <span class="wb-bc-title-pill">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 12h6M12 9v6"/></svg>
+              <span>SCHEDA BIRDER</span>
+            </span>
+            <span class="wb-bc-star" aria-hidden="true">★</span>
+          </div>
+
+          <div class="wb-bc-mid">
+            <div class="wb-bc-rows">
+              <div class="wb-bc-row">
+                <span class="wb-bc-k">NOME</span>
+                <span class="wb-bc-v">Davide Cattaneo</span>
+              </div>
+              <div class="wb-bc-row">
+                <span class="wb-bc-k">BIRDDEX</span>
+                <span id="wbBcDex" class="wb-bc-v">0</span>
+              </div>
+              <div class="wb-bc-row">
+                <span id="wbBcBigYearLabel" class="wb-bc-k">BIG YEAR</span>
+                <span id="wbBcBigYear" class="wb-bc-v">0</span>
+              </div>
+            </div>
+            <div id="wbBcAvatarSlot" class="wb-bc-avatar-box"></div>
+          </div>
+
+          <div class="wb-bc-bottom">
+            <div class="wb-bc-row">
+              <span class="wb-bc-k">TEMPO DI GIOCO</span>
+              <span id="wbBcPlayTime" class="wb-bc-v">—</span>
+            </div>
+            <div class="wb-bc-row">
+              <span class="wb-bc-k">INIZIO AVVENTURA</span>
+              <span id="wbBcStartDate" class="wb-bc-v">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Tessera EBN & eventuali nuove tessere aggiunte con prepare_card.py -->
+      <div id="wbCardsRack" class="wb-schede-stack" style="width:100%;margin-top:0;"></div>
+    </div>
+  </div>
+</section>
+
 <!-- ==================== FOOTER ==================== -->
   <footer class="border-t border-theme mt-auto">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-theme font-mono-tech">
@@ -1121,5 +1191,6 @@
   <script src="./js/squadra.js"></script>
   <script src="./js/medaglie.js"></script>
   <script src="./js/phylo.js"></script>
+  <script src="./js/schede.js"></script>
 </body>
 </html>

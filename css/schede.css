@@ -1,0 +1,282 @@
+  #wbViewSchede {
+    max-width: 720px;
+  }
+
+  .wb-schede-auth {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    border: 1px solid rgba(24, 24, 23, 0.12);
+    background: rgba(24, 24, 23, 0.03);
+  }
+  [data-theme="dark"] .wb-schede-auth {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .wb-schede-code-in {
+    flex: 1 1 160px;
+    min-width: 0;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(24, 24, 23, 0.18);
+    background: var(--bg, #ffffff);
+    color: inherit;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 12px;
+    outline: none;
+  }
+  [data-theme="dark"] .wb-schede-code-in {
+    background: #181817;
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+
+  .wb-schede-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    margin-top: 16px;
+  }
+
+  .wb-card-slot-wrap {
+    width: 100%;
+    max-width: 440px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .wb-card-slot-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 4px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0.7;
+  }
+
+  /* Formato condiviso ID-1 (85.6 x 54 mm) con angoli smussati identici per tutte le schede */
+  .wb-id-card-frame {
+    width: 100%;
+    aspect-ratio: 85.6 / 54;
+    border-radius: 18px;
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.12), inset 0 0 0 1px rgba(24, 24, 23, 0.12);
+    background: var(--surface, #f5f5f2);
+  }
+  [data-theme="dark"] .wb-id-card-frame {
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    background: #1d1d1b;
+  }
+
+  /* === SCHEDA BIRDER (ispirata alla Scheda Allenatore, stile WatchBirding) === */
+  .wb-birder-card {
+    background: linear-gradient(135deg, #4b8fe2 0%, #6ba8ee 52%, #3f7fd2 100%);
+    color: #111827;
+    padding: clamp(10px, 2.8vw, 15px);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: clamp(5px, 1.4vw, 8px);
+    border: 3px solid #f4f1e6;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.15), inset 0 0 0 1.5px rgba(24, 24, 23, 0.35);
+    user-select: none;
+  }
+  [data-theme="dark"] .wb-birder-card {
+    background: linear-gradient(135deg, #1b283b 0%, #263850 52%, #172334 100%);
+    color: #f3f4f6;
+    border-color: #2f2f2c;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48), inset 0 0 0 1.5px rgba(255, 255, 255, 0.18);
+  }
+
+  /* Watermark circolare stile Trainer Card sullo sfondo */
+  .wb-birder-card::before {
+    content: "";
+    position: absolute;
+    left: -14%;
+    top: -12%;
+    width: 68%;
+    aspect-ratio: 1 / 1;
+    border-radius: 50%;
+    border: 22px solid rgba(255, 255, 255, 0.16);
+    pointer-events: none;
+  }
+  [data-theme="dark"] .wb-birder-card::before {
+    border-color: rgba(255, 255, 255, 0.06);
+  }
+
+  .wb-bc-top {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .wb-bc-title-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: clamp(10px, 2.8vw, 12px);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #ffffff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+  }
+
+  .wb-bc-star {
+    color: #fde047;
+    font-size: clamp(13px, 3.2vw, 16px);
+    line-height: 1;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  }
+
+  .wb-bc-mid {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: clamp(8px, 2.2vw, 12px);
+    align-items: stretch;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .wb-bc-rows {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: clamp(4px, 1vw, 6px);
+  }
+
+  .wb-bc-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: clamp(3px, 0.8vw, 5px) clamp(8px, 2vw, 11px);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.68);
+    backdrop-filter: blur(4px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    min-width: 0;
+  }
+  [data-theme="dark"] .wb-bc-row {
+    background: rgba(15, 23, 42, 0.68);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+
+  .wb-bc-k {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: clamp(8.5px, 2.3vw, 10.5px);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    opacity: 0.78;
+    white-space: nowrap;
+  }
+
+  .wb-bc-v {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: clamp(9.5px, 2.6vw, 12px);
+    font-weight: 800;
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .wb-bc-avatar-box {
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.32);
+    border: 1.5px solid rgba(255, 255, 255, 0.46);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+    min-height: 0;
+    padding: 4px 4px 0;
+  }
+  [data-theme="dark"] .wb-bc-avatar-box {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+
+  .wb-bc-avatar-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: bottom center;
+    display: block;
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.22));
+  }
+
+  .wb-bc-avatar-locked {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    text-align: center;
+    padding: 6px;
+    color: rgba(17, 24, 39, 0.65);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 9px;
+    font-weight: 700;
+  }
+  [data-theme="dark"] .wb-bc-avatar-locked {
+    color: rgba(243, 244, 246, 0.6);
+  }
+
+  .wb-bc-bottom {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(4px, 1vw, 6px);
+  }
+
+  /* === TESSERA EBN & ALTRE SCHEDE === */
+  .wb-ext-card-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    border-radius: 18px;
+  }
+
+  .wb-ext-card-locked {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 18px;
+    text-align: center;
+    border: 1.5px dashed rgba(24, 24, 23, 0.22);
+    border-radius: 18px;
+    box-sizing: border-box;
+    color: inherit;
+    opacity: 0.72;
+  }
+  [data-theme="dark"] .wb-ext-card-locked {
+    border-color: rgba(255, 255, 255, 0.22);
+  }

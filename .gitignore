@@ -1,0 +1,4 @@
+# File sorgenti personali non cifrati (MAI pubblicare in chiaro su GitHub)
+assets_private/
+.DS_Store
+Thumbs.db

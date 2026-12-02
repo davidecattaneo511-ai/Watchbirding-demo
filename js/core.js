@@ -1486,7 +1486,8 @@ const WB_STORAGE_KEYS = {
   SFX_ENABLED: 'wb_sfx_enabled',
   GEMINI_KEY: 'wb_gemini_api_key',
   XC_KEY: 'wb_xenocanto_api_key',
-  PRO_AUDIO: 'wb_pro_audio_only'
+  PRO_AUDIO: 'wb_pro_audio_only',
+  BIRDER_STATS: 'wb_birder_stats_v1'
 };
 
 /**
@@ -2072,6 +2073,76 @@ function updateLifeListUI() {
   }
 }
 
+function normalizeCsvDateToIso(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+  if (m) {
+    const a = Number(m[1]), b = Number(m[2]);
+    // Se il primo valore supera 12 è sicuramente DD/MM/YYYY, altrimenti assume DD/MM/YYYY se b<=12 in contesto IT (o MM/DD se b>12)
+    const day = b > 12 ? m[2] : m[1];
+    const mon = b > 12 ? m[1] : m[2];
+    return `${m[3]}-${mon.padStart(2, '0')}-${day.padStart(2, '0')}`;
+  }
+  return '';
+}
+
+function getBirderStatsFromStorage() {
+  const currentYear = new Date().getFullYear();
+  const yearPrefix = `${currentYear}-`;
+  let saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(WB_STORAGE_KEYS.BIRDER_STATS) || 'null');
+  } catch (_) {}
+
+  let firstDate = saved && typeof saved.firstDate === 'string' ? saved.firstDate : '';
+  let bigYearCount = saved && saved.bigYearYear === currentYear && typeof saved.bigYearCount === 'number'
+    ? saved.bigYearCount
+    : null;
+  let fromFallbackBox = false;
+
+  if (!firstDate || bigYearCount === null) {
+    try {
+      const box = JSON.parse(localStorage.getItem(WB_STORAGE_KEYS.BOX_LIFERS) || '[]');
+      if (Array.isArray(box) && box.length) {
+        let minD = '';
+        const bySet = new Set();
+        box.forEach(item => {
+          const iso = normalizeCsvDateToIso(item?.date);
+          if (!iso) return;
+          if (!minD || iso < minD) minD = iso;
+          if (iso.startsWith(yearPrefix) && item?.sci) bySet.add(String(item.sci).toLowerCase());
+        });
+        if (!firstDate && minD) firstDate = minD;
+        if (bigYearCount === null) {
+          bigYearCount = bySet.size;
+          fromFallbackBox = true;
+        }
+      }
+    } catch (_) {}
+  }
+
+  let playDays = null;
+  if (firstDate) {
+    const startMs = Date.parse(`${firstDate}T00:00:00`);
+    if (Number.isFinite(startMs)) {
+      playDays = Math.max(1, Math.floor((Date.now() - startMs) / 86400000));
+    }
+  }
+
+  return {
+    birddexCount: state.lifeListSci ? state.lifeListSci.size : 0,
+    bigYearYear: currentYear,
+    bigYearCount: bigYearCount !== null ? bigYearCount : 0,
+    firstDate,
+    playDays,
+    hasLifeList: Boolean(state.lifeListLoaded || (state.lifeListSci && state.lifeListSci.size > 0)),
+    fromFallbackBox
+  };
+}
+
 function importEBirdCSV(text) {
   const lines = String(text || '').replace(/\r/g, '').split('\n').filter(l => l.trim().length > 0);
   if (lines.length < 2) {
@@ -2091,12 +2162,16 @@ function importEBirdCSV(text) {
   const iLat = headers.findIndex(h => h === 'latitude');
   const iLon = headers.findIndex(h => h === 'longitude');
   const iLoc = headers.findIndex(h => h === 'location');
-  const iDate = headers.findIndex(h => h === 'date');
+  const iDate = headers.findIndex(h => h === 'date' || h === 'data');
   const iCount = headers.findIndex(h => h === 'count');
   const hasGeoCols = iLat !== -1 && iLon !== -1;
 
+  const currentYear = new Date().getFullYear();
+  const yearPrefix = `${currentYear}-`;
   const newSet = new Set();
+  const bigYearSet = new Set();
   const firstBySci = new Map();
+  let earliestDateIso = '';
 
   for (let i = 1; i < lines.length; i++) {
     const cols = parseCSVLine(lines[i], delim);
@@ -2105,21 +2180,28 @@ function importEBirdCSV(text) {
     const words = sciRaw.split(/\s+/);
     if (words.length >= 2 && !/sp\.|\/|x/i.test(words[1])) {
       const binomial = `${words[0]} ${words[1]}`;
-      newSet.add(binomial.toLowerCase());
+      const binNorm = binomial.toLowerCase();
+      newSet.add(binNorm);
+
+      const rawDate = iDate !== -1 ? (cols[iDate] || '') : '';
+      const isoDate = normalizeCsvDateToIso(rawDate);
+      if (isoDate) {
+        if (!earliestDateIso || isoDate < earliestDateIso) earliestDateIso = isoDate;
+        if (isoDate.startsWith(yearPrefix)) bigYearSet.add(binNorm);
+      }
 
       if (hasGeoCols) {
         const lat = parseFloat(cols[iLat]);
         const lon = parseFloat(cols[iLon]);
         if (!isNaN(lat) && !isNaN(lon)) {
-          const date = iDate !== -1 ? (cols[iDate] || '') : '';
           const prev = firstBySci.get(binomial);
-          if (!prev || (date && prev.date && date < prev.date)) {
+          if (!prev || (isoDate && prev.date && isoDate < prev.date)) {
             firstBySci.set(binomial, {
               sci: binomial,
               lat,
               lon,
               loc: iLoc !== -1 ? (cols[iLoc] || '') : '',
-              date,
+              date: isoDate || rawDate,
               count: iCount !== -1 ? (cols[iCount] || '') : ''
             });
           }
@@ -2138,6 +2220,14 @@ function importEBirdCSV(text) {
       localStorage.setItem(WB_STORAGE_KEYS.BOX_LIFERS, JSON.stringify(Array.from(firstBySci.values())));
     } catch (e) {}
   }
+
+  try {
+    localStorage.setItem(WB_STORAGE_KEYS.BIRDER_STATS, JSON.stringify({
+      firstDate: earliestDateIso,
+      bigYearYear: currentYear,
+      bigYearCount: bigYearSet.size
+    }));
+  } catch (e) {}
 
   state.lifeListSci = newSet;
   state.lifeListLoaded = true;

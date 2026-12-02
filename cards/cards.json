@@ -1,0 +1,18 @@
+{
+  "avatar": {
+    "id": "birder_avatar",
+    "file": "./cards/birder_avatar.wbcard",
+    "width": 640,
+    "height": 858
+  },
+  "cards": [
+    {
+      "id": "tessera_ebn",
+      "title": "Tessera EBN Italia",
+      "subtitle": "Socio Ordinario",
+      "file": "./cards/tessera_ebn.wbcard",
+      "width": 1016,
+      "height": 640
+    }
+  ]
+}

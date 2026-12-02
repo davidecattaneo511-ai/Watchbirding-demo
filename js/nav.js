@@ -20,7 +20,8 @@
     radio: 'wbViewRadio',
     mappa: 'wbViewMappa',
     squadra: 'wbViewSquadra',
-    medaglie: 'wbViewMedaglie'
+    medaglie: 'wbViewMedaglie',
+    schede: 'wbViewSchede'
   };
 
   function getExtraViews() {
@@ -128,7 +129,8 @@
     { id: 'radio',   label: 'Radio' },
     { id: 'mappa',   label: 'Mappa' },
     { id: 'squadra', label: 'Squadra' },
-    { id: 'medaglie', label: 'Medaglie' }
+    { id: 'medaglie', label: 'Medaglie' },
+    { id: 'schede',  label: 'Schede' }
   ];
 
   function updateHeaderHeightVar() {
