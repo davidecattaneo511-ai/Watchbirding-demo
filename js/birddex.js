@@ -128,47 +128,30 @@ function stopBirdCry() {
 
 async function fetchCryCandidates(sp) {
   if (!sp || !sp.sci) return [];
-  const cacheKey = sp.sci.toLowerCase();
+  const cacheKey = `${sp.sci.toLowerCase()}|${state.proAudioOnly ? 'pro' : 'all'}`;
   if (cryCache.has(cacheKey)) return cryCache.get(cacheKey);
 
-  const candidates = [];
-  const variants = getAllSciVariants(sp.sci);
-
-  // 1) Ricerca su iNaturalist (audio reali MP3/M4A/WAV compatibili iOS/Desktop)
-  for (const sciName of variants.slice(0, 2)) {
-    try {
-      const url = `https://api.inaturalist.org/v1/observations?taxon_name=${encodeURIComponent(sciName)}&sounds=true&per_page=6&order_by=votes`;
-      const res = await fetch(url);
-      if (!res.ok) continue;
-      const json = await res.json();
-      const results = Array.isArray(json.results) ? json.results : [];
-      for (const obs of results) {
-        const sounds = Array.isArray(obs.sounds) ? obs.sounds : [];
-        for (const snd of sounds) {
-          const fileUrl = snd.file_url;
-          if (!fileUrl || !/^https?:\/\//i.test(fileUrl)) continue;
-          if (!candidates.some(c => c.url === fileUrl)) {
-            candidates.push({
-              url: fileUrl,
-              source: obs.user && obs.user.login ? `iNaturalist · @${obs.user.login}` : 'iNaturalist Audio'
-            });
-          }
-        }
-      }
-      if (candidates.length >= 3) break;
-    } catch (err) {
-      // Continua con eventuale fallback
-    }
-  }
-
-  // Preferisci MP3/M4A/WAV rispetto a OGG su Safari iOS
-  candidates.sort((a, b) => {
-    const score = u => /\.(mp3|m4a|wav)(\?|$)/i.test(u) ? 0 : 1;
-    return score(a.url) - score(b.url);
-  });
-
+  const candidates = await fetchBestBirdAudioCandidates(sp, { proOnly: state.proAudioOnly });
   cryCache.set(cacheKey, candidates);
   return candidates;
+}
+
+function syncCryFilterUI() {
+  const btn = document.getElementById('sheetCryFilterBtn');
+  if (!btn) return;
+  btn.textContent = state.proAudioOnly ? 'PRO' : 'TUTTI';
+  btn.classList.toggle('pill-inverted', state.proAudioOnly);
+  btn.classList.toggle('pill-outline', !state.proAudioOnly);
+  btn.title = state.proAudioOnly
+    ? 'Filtro PRO attivo: solo registrazioni pulite / Research Grade (tocca per includere tutte)'
+    : 'Mostra tutte le registrazioni (tocca per attivare filtro PRO)';
+}
+
+function updateCryNextBtnUI() {
+  const nextBtn = document.getElementById('sheetCryNextBtn');
+  if (nextBtn) {
+    nextBtn.classList.toggle('hidden', activeCryCandidates.length <= 1);
+  }
 }
 
 function tryPlayCandidateAt(index, token, sp) {
@@ -221,6 +204,8 @@ function tryPlayCandidateAt(index, token, sp) {
 async function playBirdCry(sp) {
   if (!sp) return;
   const token = ++activeCryFetchToken;
+  activeCryCandidates = [];
+  updateCryNextBtnUI();
 
   // Sblocco sincrono per browser mobile (iOS Safari) durante il gesto utente
   try {
@@ -241,6 +226,7 @@ async function playBirdCry(sp) {
   }
 
   activeCryCandidates = candidates;
+  updateCryNextBtnUI();
   tryPlayCandidateAt(0, token, sp);
 }
 
@@ -1700,6 +1686,27 @@ function bindEvents() {
     }
   });
 
+  document.getElementById('sheetCryFilterBtn')?.addEventListener('click', () => {
+    state.proAudioOnly = !state.proAudioOnly;
+    try {
+      localStorage.setItem(WB_STORAGE_KEYS.PRO_AUDIO, state.proAudioOnly ? '1' : '0');
+    } catch (e) {}
+    syncCryFilterUI();
+    playDexSfx('select');
+    showToast(state.proAudioOnly ? 'Audio richiami: filtro PRO (puliti)' : 'Audio richiami: tutte le fonti');
+    const sp = findSpeciesAnywhere(state.activeSheetCode);
+    if (sp) playBirdCry(sp);
+  });
+
+  document.getElementById('sheetCryNextBtn')?.addEventListener('click', () => {
+    const sp = findSpeciesAnywhere(state.activeSheetCode);
+    if (!sp || activeCryCandidates.length < 2) return;
+    playDexSfx('tick');
+    const nextIdx = (activeCryIndex + 1) % activeCryCandidates.length;
+    const token = ++activeCryFetchToken;
+    tryPlayCandidateAt(nextIdx, token, sp);
+  });
+
   document.getElementById('sheetPlayVoiceBtn')?.addEventListener('click', () => {
     if (!dexVoiceAudio.paused) {
       stopDexVoice();
@@ -1801,6 +1808,18 @@ function bindEvents() {
     showToast('Sorgente sticker: Cartella Locale (Pi)');
   });
 
+  document.getElementById('xcApiKeySaveBtn')?.addEventListener('click', () => {
+    const inp = document.getElementById('xcApiKeyInput');
+    if (!inp) return;
+    const val = inp.value.trim();
+    try {
+      if (val) localStorage.setItem(WB_STORAGE_KEYS.XC_KEY, val);
+      else localStorage.removeItem(WB_STORAGE_KEYS.XC_KEY);
+    } catch (e) {}
+    cryCache.clear();
+    showToast(val ? 'Chiave Xeno-Canto salvata (rating q:A attivo)' : 'Chiave Xeno-Canto rimossa');
+  });
+
   // Tasto ESC chiude modali/schede + Frecce tastiera in BirdDex Fullscreen
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
@@ -1846,6 +1865,14 @@ function init() {
     if (savedSfx !== null) {
       state.sfxEnabled = savedSfx === '1';
     }
+    const savedProAudio = localStorage.getItem(WB_STORAGE_KEYS.PRO_AUDIO);
+    if (savedProAudio !== null) {
+      state.proAudioOnly = savedProAudio === '1';
+    }
+    const xcInput = document.getElementById('xcApiKeyInput');
+    if (xcInput) {
+      xcInput.value = localStorage.getItem(WB_STORAGE_KEYS.XC_KEY) || '';
+    }
     const savedLife = localStorage.getItem('wb_lifelist_sci');
     if (savedLife) {
       const arr = JSON.parse(savedLife);
@@ -1859,6 +1886,7 @@ function init() {
   syncAutoplayUI();
   syncVoiceUI();
   syncSfxUI();
+  syncCryFilterUI();
   syncStickerSourceUI();
   updateLifeListUI();
   bindEvents();

@@ -514,6 +514,25 @@
                   </div>
                 </div>
               </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button
+                  id="sheetCryFilterBtn"
+                  type="button"
+                  class="pill-inverted px-2 py-1 rounded-full font-mono-tech text-[9.5px] font-bold"
+                  title="Filtra solo registrazioni pulite / alta qualità"
+                >
+                  PRO
+                </button>
+                <button
+                  id="sheetCryNextBtn"
+                  type="button"
+                  class="hidden pill-outline w-7 h-7 rounded-full flex items-center justify-center text-xs"
+                  title="Prova un'altra registrazione"
+                  aria-label="Prossima registrazione"
+                >
+                  ↻
+                </button>
+              </div>
             </div>
 
             <!-- Dex Entry Description (stile Pokédex, visibile nella scheda BirdDex) -->
@@ -684,6 +703,21 @@
         </div>
         <p id="localPathNote" class="hidden font-mono-tech text-[10px] text-muted-theme">
           Percorso locale offline attivo: ./stickers/{codice}.webp
+        </p>
+      </div>
+
+      <!-- Audio Pro: Xeno-Canto API Key (Opzionale) -->
+      <div class="surface-bg border border-theme rounded-2xl p-3.5 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold">Audio Pro · Xeno-Canto (Opzionale)</span>
+          <span class="font-mono-tech text-[9.5px] text-muted-theme">Rating q:A</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <input id="xcApiKeyInput" type="password" placeholder="Chiave API Xeno-Canto v3..." class="flex-1 surface-bg border border-theme rounded-lg px-2.5 py-1.5 text-xs focus:outline-none" />
+          <button id="xcApiKeySaveBtn" type="button" class="pill-inverted px-2.5 py-1.5 rounded-lg text-xs font-semibold shrink-0">Salva</button>
+        </div>
+        <p class="font-mono-tech text-[10px] text-muted-theme">
+          Senza chiave usa iNaturalist filtrato per Research Grade, voti e pulizia audio.
         </p>
       </div>
     </div>

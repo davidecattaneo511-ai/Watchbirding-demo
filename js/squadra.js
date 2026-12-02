@@ -271,26 +271,27 @@
     callAudio.pause();
     const key = normSci(sci);
     if (!key) return;
-    sqmPlayCall.textContent = '♪ Caricamento verso...';
+    sqmPlayCall.textContent = '♪ Ricerca audio migliore...';
     try {
-      let url = inatAudioCache.get(key);
-      if (!url) {
-        const res = await fetch(`https://api.inaturalist.org/v1/observations?taxon_name=${encodeURIComponent(sci)}&sounds=true&per_page=1`);
-        if (res.ok) {
-          const data = await res.json();
-          url = data?.results?.[0]?.sounds?.[0]?.file_url || '';
-          if (url) inatAudioCache.set(key, url);
+      let best = inatAudioCache.get(key);
+      if (!best) {
+        const cands = typeof fetchBestBirdAudioCandidates === 'function'
+          ? await fetchBestBirdAudioCandidates(sci, { proOnly: true })
+          : [];
+        if (cands.length) {
+          best = cands[0];
+          inatAudioCache.set(key, best);
         }
       }
-      if (!url) {
+      if (!best || !best.url) {
         sqmPlayCall.textContent = '♪ Verso non disponibile';
         return;
       }
-      callAudio.src = url;
+      callAudio.src = best.url;
       await callAudio.play();
-      sqmPlayCall.textContent = '♪ Verso in riproduzione...';
+      sqmPlayCall.textContent = `♪ ${best.source}`;
     } catch (_) {
-      sqmPlayCall.textContent = '♪ Riproduci verso (iNaturalist)';
+      sqmPlayCall.textContent = '♪ Riproduci verso';
     }
   }
 

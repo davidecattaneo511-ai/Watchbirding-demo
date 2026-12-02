@@ -1484,7 +1484,9 @@ const WB_STORAGE_KEYS = {
   AUTOPLAY_CRY: 'wb_autoplay_cry',
   AUTOPLAY_VOICE: 'wb_autoplay_voice',
   SFX_ENABLED: 'wb_sfx_enabled',
-  GEMINI_KEY: 'wb_gemini_api_key'
+  GEMINI_KEY: 'wb_gemini_api_key',
+  XC_KEY: 'wb_xenocanto_api_key',
+  PRO_AUDIO: 'wb_pro_audio_only'
 };
 
 /**
@@ -1505,6 +1507,7 @@ const state = {
   autoplayCry: true,
   autoplayVoice: true,
   sfxEnabled: true,
+  proAudioOnly: true,
   voiceAudioDir: './audio_birdex/',
   voiceIndexByName: new Map(),
   voiceIndexLoaded: false,
@@ -2221,4 +2224,137 @@ function importCustomDexCSV(text, scope) {
   }
   if (typeof window.renderBirdDex === 'function') window.renderBirdDex(true);
   showToast(`Catalogo ${scope === 'regional' ? 'Regionale' : 'Nazionale'} aggiornato (${items.length} specie)`);
+}
+
+
+/**
+ * ============================================================================
+ * 8. MOTORE SELEZIONE AUDIO PULITO & PROFESSIONALE (XENO-CANTO q:A + iNATURALIST)
+ * ============================================================================
+ */
+function scoreInatAudioObservation(obs, snd) {
+  let score = 0;
+  if (obs.quality_grade === 'research') score += 50;
+  else if (obs.quality_grade === 'needs_id') score += 10;
+  else score -= 25;
+
+  if (obs.captive === true) score -= 50;
+  score += Math.min(30, (Number(obs.faves_count) || 0) * 6);
+  score += Math.min(20, (Number(obs.num_identification_agreements) || 0) * 5);
+  if (Array.isArray(obs.photos) && obs.photos.length > 0) score += 5;
+
+  const url = String(snd?.file_url || '');
+  if (/\.(mp3|m4a|wav)(\?|$)/i.test(url)) score += 20;
+  else if (/\.(ogg|oga)(\?|$)/i.test(url)) score -= 12;
+  else if (/\.(amr|3gp)(\?|$)/i.test(url)) score -= 30;
+
+  const notes = [
+    obs.description || '',
+    Array.isArray(obs.tags) ? obs.tags.join(' ') : '',
+    Array.isArray(obs.observation_field_values)
+      ? obs.observation_field_values.map(f => `${f.name || ''} ${f.value || ''}`).join(' ')
+      : ''
+  ].join(' ').toLowerCase();
+
+  if (/(parabolic|parabola|sennheiser|telinga|zoom\s*h|marantz|sony\s*pcm|rode|olympus|clean|isolated|clear|nitid|pulit|solo\s+canto)/i.test(notes)) {
+    score += 18;
+  }
+  if (/(background|noise|noisy|traffic|wind|rumore|vento|traffico|distant|faint|lontano|other\s+birds|voices|voci|cani|aereo|machin)/i.test(notes)) {
+    score -= 22;
+  }
+
+  const soundCount = Array.isArray(obs.sounds) ? obs.sounds.length : 1;
+  if (soundCount === 1) score += 6;
+  else if (soundCount > 4) score -= 5;
+
+  return score;
+}
+
+async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
+  const proOnly = opts.proOnly !== undefined ? Boolean(opts.proOnly) : state.proAudioOnly;
+  const rawSci = typeof spOrSci === 'string' ? spOrSci : (spOrSci?.sci || '');
+  if (!rawSci) return [];
+
+  const variants = getAllSciVariants(rawSci).slice(0, 2);
+  const candidates = [];
+  const addCand = (cand) => {
+    if (!cand?.url || candidates.some(c => c.url === cand.url)) return;
+    candidates.push(cand);
+  };
+
+  // 1) Xeno-Canto API v3 (se l'utente ha salvato la propria chiave gratuita -> rating q:A)
+  const xcKey = (localStorage.getItem(WB_STORAGE_KEYS.XC_KEY) || '').trim();
+  if (xcKey) {
+    for (const sciName of variants) {
+      try {
+        const qStr = proOnly ? `${sciName} q:A` : sciName;
+        const xcUrl = `https://xeno-canto.org/api/3/recordings?query=${encodeURIComponent(qStr)}&key=${encodeURIComponent(xcKey)}&per_page=8`;
+        const res = await fetch(xcUrl);
+        if (!res.ok) continue;
+        const data = await res.json();
+        const recs = Array.isArray(data.recordings) ? data.recordings : [];
+        recs.forEach(r => {
+          let fileUrl = r.file || '';
+          if (fileUrl.startsWith('//')) fileUrl = 'https:' + fileUrl;
+          if (!/^https?:\/\//i.test(fileUrl)) return;
+          const qRating = String(r.q || '').toUpperCase();
+          const qBonus = qRating === 'A' ? 140 : (qRating === 'B' ? 105 : 60);
+          const bgPenalty = Array.isArray(r.also) && r.also.length > 0 ? Math.min(24, r.also.length * 6) : 0;
+          const typeBonus = /song|call/i.test(r.type || '') ? 8 : 0;
+          addCand({
+            url: fileUrl,
+            score: qBonus + typeBonus - bgPenalty,
+            isPro: qRating === 'A' || qRating === 'B',
+            source: `Xeno-Canto ${qRating ? `[${qRating}] ` : ''}· ${r.rec || 'Pro'}`
+          });
+        });
+        if (candidates.length >= 4) break;
+      } catch (_) {}
+    }
+  }
+
+  // 2) iNaturalist con filtro Research Grade + ordinamento per voti + scoring pulizia audio
+  const queryInat = async (researchOnly) => {
+    for (const sciName of variants) {
+      try {
+        const qGrade = researchOnly ? '&quality_grade=research&captive=false' : '';
+        const url = `https://api.inaturalist.org/v1/observations?taxon_name=${encodeURIComponent(sciName)}&sounds=true${qGrade}&per_page=18&order_by=votes&order=desc`;
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const json = await res.json();
+        const results = Array.isArray(json.results) ? json.results : [];
+        for (const obs of results) {
+          const sounds = Array.isArray(obs.sounds) ? obs.sounds : [];
+          for (const snd of sounds) {
+            const fileUrl = snd.file_url;
+            if (!fileUrl || !/^https?:\/\//i.test(fileUrl)) continue;
+            const sc = scoreInatAudioObservation(obs, snd);
+            const faves = Number(obs.faves_count) || 0;
+            const gradeBadge = obs.quality_grade === 'research' ? 'RG' : 'ID?';
+            const faveBadge = faves > 0 ? ` ★${faves}` : '';
+            const who = obs.user && obs.user.login ? `@${obs.user.login}` : 'iNaturalist';
+            addCand({
+              url: fileUrl,
+              score: sc,
+              isPro: obs.quality_grade === 'research' && sc >= 65,
+              source: `iNat (${gradeBadge}${faveBadge}) · ${who}`
+            });
+          }
+        }
+      } catch (_) {}
+    }
+  };
+
+  await queryInat(true);
+  if (candidates.length < 2) {
+    await queryInat(false);
+  }
+
+  candidates.sort((a, b) => b.score - a.score);
+
+  if (proOnly) {
+    const cleanOnly = candidates.filter(c => c.score >= 55);
+    if (cleanOnly.length > 0) return cleanOnly.slice(0, 8);
+  }
+  return candidates.slice(0, 8);
 }
