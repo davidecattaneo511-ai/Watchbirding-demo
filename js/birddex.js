@@ -1808,16 +1808,43 @@ function bindEvents() {
     showToast('Sorgente sticker: Cartella Locale (Pi)');
   });
 
-  document.getElementById('xcApiKeySaveBtn')?.addEventListener('click', () => {
-    const inp = document.getElementById('xcApiKeyInput');
-    if (!inp) return;
-    const val = inp.value.trim();
+  const saveAndVerifyXcKey = async (val, runTest = true) => {
+    const clean = String(val || '').trim();
+    const statusEl = document.getElementById('xcApiKeyStatus');
     try {
-      if (val) localStorage.setItem(WB_STORAGE_KEYS.XC_KEY, val);
+      if (clean) localStorage.setItem(WB_STORAGE_KEYS.XC_KEY, clean);
       else localStorage.removeItem(WB_STORAGE_KEYS.XC_KEY);
     } catch (e) {}
     cryCache.clear();
-    showToast(val ? 'Chiave Xeno-Canto salvata (rating q:A attivo)' : 'Chiave Xeno-Canto rimossa');
+    if (!clean) {
+      if (statusEl) {
+        statusEl.textContent = 'Chiave Xeno-Canto rimossa.';
+        statusEl.classList.remove('hidden');
+      }
+      showToast('Chiave Xeno-Canto rimossa');
+      return;
+    }
+    if (!runTest) return;
+    if (statusEl) {
+      statusEl.textContent = 'Verifica chiave Xeno-Canto v3 in corso…';
+      statusEl.classList.remove('hidden');
+    }
+    const check = typeof verifyXenoCantoKey === 'function'
+      ? await verifyXenoCantoKey(clean)
+      : { ok: true, msg: 'Chiave salvata' };
+    if (statusEl) {
+      statusEl.textContent = check.ok ? `✓ ${check.msg}` : `✕ Errore Xeno-Canto: ${check.msg}`;
+      statusEl.classList.remove('hidden');
+    }
+    showToast(check.ok ? 'Chiave Xeno-Canto attiva!' : `Errore Xeno-Canto: ${check.msg}`);
+  };
+
+  document.getElementById('xcApiKeySaveBtn')?.addEventListener('click', () => {
+    const inp = document.getElementById('xcApiKeyInput');
+    if (inp) saveAndVerifyXcKey(inp.value, true);
+  });
+  document.getElementById('xcApiKeyInput')?.addEventListener('change', (e) => {
+    saveAndVerifyXcKey(e.target.value, true);
   });
 
   // Tasto ESC chiude modali/schede + Frecce tastiera in BirdDex Fullscreen

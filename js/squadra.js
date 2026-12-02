@@ -274,7 +274,8 @@
     sqmPlayCall.textContent = '♪ Ricerca audio migliore...';
     try {
       let best = inatAudioCache.get(key);
-      if (!best) {
+      const hasXcKey = Boolean((localStorage.getItem(WB_STORAGE_KEYS.XC_KEY) || '').trim());
+      if (!best || (hasXcKey && !String(best.source || '').startsWith('Xeno-Canto'))) {
         const cands = typeof fetchBestBirdAudioCandidates === 'function'
           ? await fetchBestBirdAudioCandidates(sci, { proOnly: true })
           : [];

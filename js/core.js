@@ -2270,6 +2270,33 @@ function scoreInatAudioObservation(obs, snd) {
   return score;
 }
 
+function extractXenoCantoDirectUrl(r) {
+  const sonoUrl = String(r?.sono?.small || r?.sono?.med || '');
+  const fname = String(r?.['file-name'] || '').trim();
+  const m = sonoUrl.match(/(\/\/|https?:\/\/)([^/]+\/sounds\/uploaded\/[^/]+)\/ffts\//i);
+  if (m && fname) {
+    return `https://${m[2]}/${encodeURIComponent(fname)}`;
+  }
+  return null;
+}
+
+async function verifyXenoCantoKey(xcKey) {
+  const k = String(xcKey || '').trim();
+  if (!k) return { ok: false, msg: 'Chiave vuota' };
+  try {
+    const url = `https://xeno-canto.org/api/3/recordings?query=${encodeURIComponent('gen:Erithacus sp:rubecula q:A')}&page=1&key=${encodeURIComponent(k)}`;
+    const res = await fetch(url);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { ok: false, msg: data?.message || `HTTP ${res.status}` };
+    }
+    const n = Number(data?.numRecordings || (data?.recordings || []).length || 0);
+    return { ok: true, msg: `Chiave attiva (${n} reg. q:A trovate per Erithacus rubecula)` };
+  } catch (err) {
+    return { ok: false, msg: err?.message || 'Errore di rete/CORS' };
+  }
+}
+
 async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
   const proOnly = opts.proOnly !== undefined ? Boolean(opts.proOnly) : state.proAudioOnly;
   const rawSci = typeof spOrSci === 'string' ? spOrSci : (spOrSci?.sci || '');
@@ -2282,40 +2309,66 @@ async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
     candidates.push(cand);
   };
 
-  // 1) Xeno-Canto API v3 (specifiche ufficiali xeno-canto.org/explore/api: gen: + sp: + grp:birds + q:A)
+  // 1) Xeno-Canto API v3 (sintassi ufficiale: gen:<Genere> sp:<epitheto> q:A &page=1&key=...)
   const xcKey = (localStorage.getItem(WB_STORAGE_KEYS.XC_KEY) || '').trim();
   if (xcKey) {
+    state.lastXcError = '';
+    const fetchXcQuery = async (qStr) => {
+      const xcUrl = `https://xeno-canto.org/api/3/recordings?query=${encodeURIComponent(qStr)}&page=1&key=${encodeURIComponent(xcKey)}`;
+      const res = await fetch(xcUrl);
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        state.lastXcError = errJson?.message || `Xeno-Canto HTTP ${res.status}`;
+        return [];
+      }
+      const data = await res.json();
+      return Array.isArray(data.recordings) ? data.recordings : [];
+    };
+
     for (const sciName of variants) {
       const parts = sciName.trim().split(/\s+/);
       if (parts.length < 2) continue;
       const [gen, spEp] = parts;
       try {
-        const baseTags = `gen:${gen} sp:${spEp} grp:birds`;
-        const qStr = proOnly ? `${baseTags} q:A` : baseTags;
-        const xcUrl = `https://xeno-canto.org/api/3/recordings?query=${encodeURIComponent(qStr)}&key=${encodeURIComponent(xcKey)}&page=1&per_page=50`;
-        const res = await fetch(xcUrl);
-        if (!res.ok) continue;
-        const data = await res.json();
-        const recs = Array.isArray(data.recordings) ? data.recordings : [];
+        const qList = proOnly
+          ? [`gen:${gen} sp:${spEp} q:A`, `gen:${gen} sp:${spEp} q:B`]
+          : [`gen:${gen} sp:${spEp}`];
+
+        let recs = [];
+        for (const qStr of qList) {
+          recs = await fetchXcQuery(qStr);
+          if (recs.length > 0 || state.lastXcError) break;
+        }
+
         recs.forEach(r => {
-          let fileUrl = r.file || '';
-          if (fileUrl.startsWith('//')) fileUrl = 'https:' + fileUrl;
-          if (!/^https?:\/\//i.test(fileUrl)) return;
+          let fallbackUrl = r.file || '';
+          if (fallbackUrl.startsWith('//')) fallbackUrl = 'https:' + fallbackUrl;
+          const directUrl = extractXenoCantoDirectUrl(r);
+          const urls = [directUrl, fallbackUrl].filter(u => u && /^https?:\/\//i.test(u));
+          if (!urls.length) return;
+
           const qRating = String(r.q || '').toUpperCase();
           const qBonus = qRating === 'A' ? 140 : (qRating === 'B' ? 105 : 60);
           const bgList = Array.isArray(r.also) ? r.also.filter(Boolean) : [];
           const bgPenalty = bgList.length > 0 ? Math.min(28, bgList.length * 8) : 12;
           const typeBonus = /song|call/i.test(r.type || '') ? 8 : 0;
           const euBonus = /italy|france|spain|germany|switzerland|austria|united kingdom|netherlands|sweden|norway|poland|greece|hungary|portugal/i.test(r.cnt || '') ? 10 : 0;
-          addCand({
-            url: fileUrl,
-            score: qBonus + typeBonus + euBonus - bgPenalty,
-            isPro: qRating === 'A' || qRating === 'B',
-            source: `Xeno-Canto ${qRating ? `[${qRating}] ` : ''}· ${r.rec || 'Pro'}`
+          const score = qBonus + typeBonus + euBonus - bgPenalty;
+          const source = `Xeno-Canto ${qRating ? `[${qRating}] ` : ''}· ${r.rec || 'Pro'}`;
+
+          urls.forEach((u, i) => {
+            addCand({
+              url: u,
+              score: score - i * 2,
+              isPro: qRating === 'A' || qRating === 'B',
+              source
+            });
           });
         });
-        if (candidates.length >= 4) break;
-      } catch (_) {}
+        if (candidates.length >= 4 || state.lastXcError) break;
+      } catch (err) {
+        state.lastXcError = err?.message || 'Errore rete/CORS Xeno-Canto';
+      }
     }
   }
 
