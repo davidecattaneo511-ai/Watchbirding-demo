@@ -73,12 +73,8 @@
   }
 
   function buildExternalMapsUrl(lat, lon) {
-    const ua = navigator.userAgent || '';
-    const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
     const coords = `${Number(lat).toFixed(6)},${Number(lon).toFixed(6)}`;
-    return isIOS
-      ? `https://maps.apple.com/?daddr=${coords}`
-      : `https://www.google.com/maps/dir/?api=1&destination=${coords}`;
+    return `https://www.google.com/maps/dir/?api=1&destination=${coords}`;
   }
 
   function buildPopupHtml(sp, title, loc, date, count, lat, lon, extraBadge = '') {

@@ -561,6 +561,27 @@
               <div id="sheetHabitat" class="leading-relaxed"></div>
             </div>
 
+            <!-- Grafico Stagionalità & Probabilità di Presenza (12 mesi) -->
+            <div id="sheetSeasonBox" class="surface-bg border border-theme rounded-xl px-3.5 py-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-mono-tech text-[9.5px] uppercase tracking-wider text-muted-theme">Stagionalità presenza</div>
+                  <div id="sheetSeasonSub" class="text-[11px] font-semibold truncate">Stima locale…</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button
+                    id="sheetSeasonScopeBtn"
+                    type="button"
+                    class="pill-outline px-2 py-0.5 rounded-full font-mono-tech text-[9.5px] font-semibold"
+                    title="Alterna tra frequenza locale (60 km) e Italia"
+                  >Zona 60 km</button>
+                  <span id="sheetSeasonNowBadge" class="font-mono-tech text-[10px] font-bold px-2 py-0.5 rounded-full pill-inverted">—</span>
+                </div>
+              </div>
+              <div id="sheetSeasonChart" class="wb-season-chart" role="img" aria-label="Probabilità mensile di presenza"></div>
+              <div id="sheetSeasonDetail" class="font-mono-tech text-[10px] text-muted-theme truncate">Tocca un mese per i dettagli</div>
+            </div>
+
             <!-- Stats Grid -->
             <div class="grid grid-cols-3 gap-2 text-center">
               <div class="surface-bg border border-theme rounded-xl py-2 px-1">

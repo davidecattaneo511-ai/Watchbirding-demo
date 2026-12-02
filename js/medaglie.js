@@ -264,9 +264,9 @@
     `;
   }
 
-  function createModelViewerHTML(medal, { isModal = false } = {}) {
+  function createModelViewerHTML(medal, { isModal = false, deferAutoRotate = false } = {}) {
     const modalAttrs = isModal
-      ? 'auto-rotate rotation-per-second="35deg" camera-controls'
+      ? (deferAutoRotate ? 'camera-controls' : 'auto-rotate rotation-per-second="35deg" camera-controls')
       : '';
     const orbit = isModal ? '0deg 86deg 128%' : '0deg 88deg 132%';
     const shadow = isModal ? '0.5' : '0.3';
@@ -439,7 +439,7 @@
     mmStage.style.setProperty('--pct-deg', deg + 'deg');
     mmStage.style.setProperty('--ring-col', ev.unlocked ? '#16a34a' : '#181817');
 
-    mmStageIn.innerHTML = createModelViewerHTML(ev.medal, { isModal: true });
+    mmStageIn.innerHTML = createModelViewerHTML(ev.medal, { isModal: true, deferAutoRotate: useFly });
     const modalMv = mmStageIn.querySelector('model-viewer');
     let modalModelReady = false;
     let flyAnimDone = !useFly;
@@ -447,11 +447,8 @@
 
     const tryRevealModalModel = () => {
       if (disposed) return;
-      if (modalModelReady) {
-        modal.classList.remove('is-model-pending');
-      }
       if (flyAnimDone && modalModelReady) {
-        cleanupActiveFly();
+        cleanupActiveFly(true);
       }
     };
 
@@ -462,7 +459,7 @@
         loadHandled = true;
         if (typeof modalMv.updateFraming === 'function') await modalMv.updateFraming();
         if (typeof modalMv.jumpCameraToGoal === 'function') modalMv.jumpCameraToGoal();
-        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
         if (disposed) return;
         modalModelReady = true;
         tryRevealModalModel();
@@ -505,12 +502,12 @@
       mmSpeciesGrid.appendChild(card);
     });
 
-    modal.classList.remove('is-entering', 'is-model-pending');
+    modal.classList.remove('is-entering', 'is-flying');
     modal.classList.add('open');
 
     if (!useFly) return;
 
-    modal.classList.add('is-entering', 'is-model-pending');
+    modal.classList.add('is-entering', 'is-flying');
     const stageRect = mmStageIn.getBoundingClientRect();
     const toSize = Math.min(stageRect.width, stageRect.height) * 0.88;
     const fromSize = Math.min(fromRect.width, fromRect.height);
@@ -535,7 +532,6 @@
     fromArtEl.style.visibility = 'hidden';
 
     let fallbackTimer = null;
-    let fadeTimer = null;
     const animMove = flyEl.animate([
       { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${startScale})` },
       { transform: 'translate3d(0px, 0px, 0) scale(1)' }
@@ -546,43 +542,33 @@
       { transform: 'rotateY(360deg)' }
     ], { duration: 540, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
 
-    activeFlyCleanup = (immediate = false) => {
+    activeFlyCleanup = () => {
       if (disposed) return;
       disposed = true;
       clearTimeout(fallbackTimer);
-      clearTimeout(fadeTimer);
-      modal.classList.remove('is-model-pending', 'is-entering');
+      try { animMove.cancel(); animSpin.cancel(); } catch (_) {}
+      flyEl.remove();
+      modal.classList.remove('is-flying', 'is-entering');
       if (fromArtEl) fromArtEl.style.visibility = '';
-      if (immediate) {
-        try { animMove.cancel(); animSpin.cancel(); } catch (_) {}
-        flyEl.remove();
-      } else {
-        // Crossfade morbido sopra il model-viewer già renderizzato così non scompare nemmeno per un frame
-        flyEl.style.opacity = '0';
-        fadeTimer = setTimeout(() => {
-          try { animMove.cancel(); animSpin.cancel(); } catch (_) {}
-          flyEl.remove();
-        }, 180);
+      if (modalMv) {
+        modalMv.setAttribute('rotation-per-second', '35deg');
+        modalMv.setAttribute('auto-rotate', '');
       }
     };
 
     animMove.onfinish = () => {
       flyAnimDone = true;
       if (modalModelReady) {
-        cleanupActiveFly();
+        cleanupActiveFly(true);
       } else {
-        fallbackTimer = setTimeout(() => cleanupActiveFly(false), 15000);
+        fallbackTimer = setTimeout(() => cleanupActiveFly(true), 15000);
       }
     };
   }
 
   function closeMedalModal() {
-    if (typeof activeFlyCleanup === 'function') {
-      const fn = activeFlyCleanup;
-      activeFlyCleanup = null;
-      fn(true);
-    }
-    modal.classList.remove('open', 'is-entering', 'is-model-pending');
+    cleanupActiveFly(true);
+    modal.classList.remove('open', 'is-entering', 'is-flying');
     mmStageIn.innerHTML = ''; // Libera subito il contesto WebGL su iOS
     if (section.classList.contains('active') && pendingQueueItems.length) {
       const remaining = pendingQueueItems.filter(it => !medalThumbCache.has(it.medal.id) && document.body.contains(it.artEl));

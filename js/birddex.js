@@ -1013,6 +1013,240 @@ function updateSheetStatsOnly(sp) {
   }
 }
 
+const SEASON_MONTH_SHORT = ['G', 'F', 'M', 'A', 'M', 'G', 'L', 'A', 'S', 'O', 'N', 'D'];
+const SEASON_MONTH_3 = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
+const SEASON_MONTH_FULL = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
+const seasonDataCache = new Map();
+const avesBaselineCache = new Map();
+let seasonScopeMode = 'local'; // 'local' | 'italy'
+let activeSeasonToken = 0;
+let cachedSeasonCoords = null;
+let cachedSeasonCoordsAt = 0;
+
+function getSeasonCoordsFast() {
+  const now = Date.now();
+  if (cachedSeasonCoords && now - cachedSeasonCoordsAt < 300000) {
+    return Promise.resolve(cachedSeasonCoords);
+  }
+  return new Promise(resolve => {
+    const fallback = cachedSeasonCoords || { lat: 45.673, lon: 9.082, isDefault: true };
+    if (!('geolocation' in navigator)) return resolve(fallback);
+    let settled = false;
+    const done = (val) => {
+      if (settled) return;
+      settled = true;
+      resolve(val);
+    };
+    const timer = setTimeout(() => done(fallback), 1800);
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        clearTimeout(timer);
+        cachedSeasonCoords = { lat: pos.coords.latitude, lon: pos.coords.longitude, isDefault: false };
+        cachedSeasonCoordsAt = Date.now();
+        done(cachedSeasonCoords);
+      },
+      () => {
+        clearTimeout(timer);
+        done(fallback);
+      },
+      { enableHighAccuracy: false, timeout: 1800, maximumAge: 300000 }
+    );
+  });
+}
+
+function buildPhenologyPriorCurve(sp) {
+  const f = String(sp?.fenologia || '').toLowerCase();
+  const r = String(sp?.rarity || '').toLowerCase();
+  if (/\bsb\b|\bs\b|stanzial/.test(f)) {
+    return [76, 80, 92, 98, 100, 94, 82, 74, 78, 80, 76, 74];
+  }
+  const hasB = /\bb\b|nidif|estiv/.test(f);
+  const hasW = /\bw\b|svern/.test(f);
+  const hasM = /\bm\b|migr/.test(f);
+  if (hasB && hasM && !hasW) return [4, 10, 42, 82, 98, 100, 92, 84, 54, 16, 5, 3];
+  if (hasB && !hasW) return [6, 12, 38, 78, 96, 100, 94, 82, 46, 14, 6, 4];
+  if (hasW && !hasB) return [96, 90, 58, 18, 5, 2, 2, 6, 26, 68, 92, 100];
+  if (hasM && !hasB && !hasW) return [6, 10, 48, 92, 86, 22, 18, 56, 100, 74, 20, 8];
+  if (/accident|irreg|estint/.test(f) || /leggendari/.test(r)) {
+    return [10, 12, 18, 22, 20, 14, 10, 14, 22, 20, 14, 10];
+  }
+  return [45, 48, 65, 82, 95, 88, 72, 62, 68, 60, 48, 44];
+}
+
+async function fetchInatMonthHistogram(extraQuery) {
+  const url = `https://api.inaturalist.org/v1/observations/histogram?${extraQuery}&date_field=observed&interval=month_of_year`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  const raw = json?.results?.month_of_year || {};
+  const arr = new Array(12).fill(0);
+  for (let m = 1; m <= 12; m++) {
+    arr[m - 1] = Number(raw[m] || raw[String(m)] || 0);
+  }
+  return arr;
+}
+
+function getAvesBaseline(cacheKey, extraQuery) {
+  if (avesBaselineCache.has(cacheKey)) return avesBaselineCache.get(cacheKey);
+  const p = fetchInatMonthHistogram(`taxon_id=3&${extraQuery}`).catch(() => new Array(12).fill(1));
+  avesBaselineCache.set(cacheKey, p);
+  return p;
+}
+
+function renderSeasonChartBars({ probs, counts, baseline, subLabel, detailPrefix, scopeBtnText }) {
+  const chartEl = document.getElementById('sheetSeasonChart');
+  const subEl = document.getElementById('sheetSeasonSub');
+  const badgeEl = document.getElementById('sheetSeasonNowBadge');
+  const detailEl = document.getElementById('sheetSeasonDetail');
+  const scopeBtn = document.getElementById('sheetSeasonScopeBtn');
+  if (!chartEl) return;
+
+  const nowIdx = new Date().getMonth();
+  if (subEl) subEl.textContent = subLabel;
+  if (scopeBtn && scopeBtnText) scopeBtn.textContent = scopeBtnText;
+
+  const curProb = probs[nowIdx] || 0;
+  const curLabel = curProb === 0 ? 'Assente' : `${curProb}%`;
+  if (badgeEl) badgeEl.textContent = `${SEASON_MONTH_3[nowIdx]}: ${curLabel}`;
+
+  let selectedIdx = nowIdx;
+  const updateDetail = (idx) => {
+    selectedIdx = idx;
+    chartEl.querySelectorAll('.wb-season-col').forEach((c, i) => {
+      c.classList.toggle('is-selected', i === idx);
+    });
+    if (!detailEl) return;
+    const p = probs[idx] || 0;
+    const tier = p >= 70 ? 'Alta' : (p >= 35 ? 'Media' : (p > 0 ? 'Bassa' : 'Assente'));
+    if (Array.isArray(counts) && Array.isArray(baseline)) {
+      detailEl.textContent = `${SEASON_MONTH_FULL[idx]}: ${p}% (${tier}) · ${counts[idx]} oss. / ${baseline[idx]} in ${detailPrefix}`;
+    } else {
+      detailEl.textContent = `${SEASON_MONTH_FULL[idx]}: ${p}% (${tier}) · ${detailPrefix}`;
+    }
+  };
+
+  chartEl.innerHTML = probs.map((p, idx) => {
+    const h = p > 0 ? Math.max(8, p) : 4;
+    const cls = ['wb-season-col', idx === nowIdx ? 'is-now' : '', p === 0 ? 'is-zero' : '', idx === selectedIdx ? 'is-selected' : '']
+      .filter(Boolean)
+      .join(' ');
+    return `
+      <button type="button" class="${cls}" data-month-idx="${idx}" title="${SEASON_MONTH_FULL[idx]}: ${p}%">
+        <span class="wb-season-track">
+          <span class="wb-season-bar" style="height:${h}%;"></span>
+        </span>
+        <span class="wb-season-lbl">${SEASON_MONTH_SHORT[idx]}</span>
+      </button>
+    `;
+  }).join('');
+
+  chartEl.querySelectorAll('.wb-season-col').forEach(btn => {
+    btn.onclick = () => {
+      const idx = Number(btn.dataset.monthIdx);
+      if (!Number.isNaN(idx)) updateDetail(idx);
+    };
+  });
+  updateDetail(nowIdx);
+}
+
+async function updateSheetSeasonalityChart(sp) {
+  if (!sp || !document.getElementById('sheetSeasonChart')) return;
+  const token = ++activeSeasonToken;
+
+  // 1) Mostra subito la stima fenologica locale (zero attese)
+  const priorProbs = buildPhenologyPriorCurve(sp);
+  renderSeasonChartBars({
+    probs: priorProbs,
+    counts: null,
+    baseline: null,
+    subLabel: 'Caricamento frequenze reali…',
+    detailPrefix: 'stima fenologia',
+    scopeBtnText: seasonScopeMode === 'italy' ? 'Italia' : 'Zona 60 km'
+  });
+
+  const sci = (getAllSciVariants(sp.sci || '')[0] || sp.sci || '').trim();
+  if (!sci) return;
+
+  try {
+    const coords = await getSeasonCoordsFast();
+    if (token !== activeSeasonToken) return;
+
+    const useItalyFirst = seasonScopeMode === 'italy';
+    const localKey = `${coords.lat.toFixed(1)},${coords.lon.toFixed(1)}`;
+    const localQuery = `lat=${coords.lat.toFixed(3)}&lng=${coords.lon.toFixed(3)}&radius=60`;
+    const itQuery = 'place_id=6973';
+
+    const loadScopeData = async (mode) => {
+      const scopeId = mode === 'italy' ? 'IT' : localKey;
+      const cacheKey = `${sci.toLowerCase()}|${scopeId}`;
+      if (seasonDataCache.has(cacheKey)) return seasonDataCache.get(cacheKey);
+      const qScope = mode === 'italy' ? itQuery : localQuery;
+      const [counts, baseline] = await Promise.all([
+        fetchInatMonthHistogram(`taxon_name=${encodeURIComponent(sci)}&${qScope}`),
+        getAvesBaseline(scopeId, qScope)
+      ]);
+      const sum = counts.reduce((a, b) => a + b, 0);
+      const payload = { counts, baseline, sum, mode };
+      seasonDataCache.set(cacheKey, payload);
+      return payload;
+    };
+
+    let data = await loadScopeData(useItalyFirst ? 'italy' : 'local');
+    if (token !== activeSeasonToken) return;
+
+    let label = useItalyFirst
+      ? 'Frequenza mensile · Italia (iNaturalist)'
+      : (coords.isDefault ? 'Frequenza mensile · Zona predef. 60 km' : 'Frequenza mensile · Tua zona (60 km)');
+    let shortScope = useItalyFirst ? 'Italia' : 'zona';
+
+    // Se nella zona locale ci sono pochissime osservazioni (< 6), ripiega sui dati nazionali
+    if (!useItalyFirst && data.sum < 6) {
+      const itData = await loadScopeData('italy');
+      if (token !== activeSeasonToken) return;
+      if (itData.sum > data.sum) {
+        data = itData;
+        label = 'Pochi dati in zona · Mostra Italia (iNaturalist)';
+        shortScope = 'Italia';
+      }
+    }
+
+    if (data.sum === 0) {
+      renderSeasonChartBars({
+        probs: priorProbs,
+        counts: null,
+        baseline: null,
+        subLabel: 'Stima da fenologia locale (nessuna oss. iNat)',
+        detailPrefix: 'stima fenologia',
+        scopeBtnText: useItalyFirst ? 'Italia' : 'Zona 60 km'
+      });
+      return;
+    }
+
+    const rates = data.counts.map((c, i) => (data.baseline[i] > 0 ? c / data.baseline[i] : 0));
+    const maxRate = Math.max(...rates, 0);
+    const probs = rates.map(r => (maxRate > 0 ? Math.round((r / maxRate) * 100) : 0));
+
+    renderSeasonChartBars({
+      probs,
+      counts: data.counts,
+      baseline: data.baseline,
+      subLabel: label,
+      detailPrefix: shortScope,
+      scopeBtnText: useItalyFirst ? 'Italia' : 'Zona 60 km'
+    });
+  } catch (_) {
+    if (token !== activeSeasonToken) return;
+    renderSeasonChartBars({
+      probs: priorProbs,
+      counts: null,
+      baseline: null,
+      subLabel: 'Stima offline da fenologia',
+      detailPrefix: 'stima fenologia',
+      scopeBtnText: seasonScopeMode === 'italy' ? 'Italia' : 'Zona 60 km'
+    });
+  }
+}
+
 function renderSheetHeroSticker(sp) {
   const seen = isSpeciesInLifeList(sp);
   const showColor = seen || state.revealedInSheet;
@@ -1122,6 +1356,11 @@ function populateStickerSheet(sp, triggerAudio = false) {
     } else {
       habBox.classList.add('hidden');
     }
+  }
+
+  // Grafico stagionalità 12 mesi (relativo alla zona GPS o Italia)
+  if (typeof updateSheetSeasonalityChart === 'function') {
+    updateSheetSeasonalityChart(sp);
   }
 
   // Statistiche acustiche
@@ -1718,6 +1957,13 @@ function bindEvents() {
     showToast(state.proAudioOnly ? 'Audio richiami: filtro PRO (puliti)' : 'Audio richiami: tutte le fonti');
     const sp = findSpeciesAnywhere(state.activeSheetCode);
     if (sp) playBirdCry(sp);
+  });
+
+  document.getElementById('sheetSeasonScopeBtn')?.addEventListener('click', () => {
+    seasonScopeMode = seasonScopeMode === 'local' ? 'italy' : 'local';
+    playDexSfx('tick');
+    const sp = findSpeciesAnywhere(state.activeSheetCode);
+    if (sp) updateSheetSeasonalityChart(sp);
   });
 
   document.getElementById('sheetSearchMapBtn')?.addEventListener('click', () => {

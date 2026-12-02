@@ -260,3 +260,69 @@
     [data-theme="dark"] .type-leggendario { background: #422006; color: #fde047; border-color: #facc1566; }
     [data-theme="dark"] .type-extra       { background: #27272a; color: #e4e4e7; border-color: #52525b; }
 
+    /* Grafico a barre stagionalità 12 mesi nella scheda BirdDex */
+    .wb-season-chart {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 4px;
+      align-items: end;
+      padding-top: 2px;
+    }
+    .wb-season-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: transparent;
+      border: none;
+      padding: 0;
+      margin: 0;
+      cursor: pointer;
+      color: inherit;
+    }
+    .wb-season-track {
+      width: 100%;
+      height: 54px;
+      border-radius: 5px;
+      background: rgba(24, 24, 23, 0.06);
+      display: flex;
+      align-items: flex-end;
+      overflow: hidden;
+    }
+    [data-theme="dark"] .wb-season-track {
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .wb-season-bar {
+      width: 100%;
+      border-radius: 4px 4px 1px 1px;
+      background: currentColor;
+      opacity: 0.72;
+      transition: height 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+    }
+    .wb-season-col.is-zero .wb-season-bar {
+      opacity: 0.16;
+    }
+    .wb-season-col.is-now .wb-season-bar {
+      background: #16a34a;
+      opacity: 1;
+    }
+    .wb-season-col.is-selected .wb-season-track {
+      outline: 1.5px solid currentColor;
+      outline-offset: 1px;
+    }
+    .wb-season-lbl {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 9px;
+      line-height: 1;
+      margin-top: 4px;
+      opacity: 0.65;
+    }
+    .wb-season-col.is-now .wb-season-lbl {
+      color: #16a34a;
+      font-weight: 800;
+      opacity: 1;
+    }
+    .wb-season-col.is-selected .wb-season-lbl {
+      font-weight: 800;
+      opacity: 1;
+    }
+
