@@ -1,17 +1,16 @@
 
-const CACHE_NAME = 'watchbirding-offline-v7';
+const CACHE_NAME = 'watchbirding-offline-v8';
+const PRIVATE_CARDS_CACHE = 'wb-private-cards-v1';
 
 const CORE_ASSETS = [
   './',
   './index.html',
-  './manifest.json',
-  './icon-192.png',
-  './icon-512.png'
+  './manifest.json'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).catch(() => {})
   );
   self.skipWaiting();
 });
@@ -20,14 +19,16 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+        keys
+          .filter((key) => key !== CACHE_NAME && key !== PRIVATE_CARDS_CACHE)
+          .map((key) => caches.delete(key))
       )
     )
   );
   self.clients.claim();
 });
 
-// Cache-first per app, audio MP3 locali e sticker: funziona 100% offline dopo la prima apertura
+// Network-first per HTML/CSS/JS/JSON così gli aggiornamenti compaiono subito; cache-first per audio, .glb e sticker
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
@@ -41,6 +42,27 @@ self.addEventListener('fetch', (event) => {
     url.hostname.includes('gstatic.com') ||
     url.hostname.includes('kaggle.com');
   if (!isSameOrigin && !isStickerCdn) return;
+
+  const isCodeOrDoc = isSameOrigin && (
+    event.request.mode === 'navigate' ||
+    /\.(html|js|css|json)$/i.test(url.pathname) ||
+    url.pathname.endsWith('/')
+  );
+
+  if (isCodeOrDoc) {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request).then((c) => c || caches.match('./index.html')))
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(event.request).then((cached) => {

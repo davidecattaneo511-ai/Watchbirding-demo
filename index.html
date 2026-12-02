@@ -1192,5 +1192,10 @@
   <script src="./js/medaglie.js"></script>
   <script src="./js/phylo.js"></script>
   <script src="./js/schede.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && /^https?:$/i.test(location.protocol)) {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    }
+  </script>
 </body>
 </html>
