@@ -1,0 +1,144 @@
+  /* === DESIGN SYNTH RADIO === */
+  .wb-radio-shell { display: flex; flex-direction: column; gap: 18px; }
+  .wb-radio-screen {
+    background: #181817;
+    color: #f5f5f2;
+    border-radius: 16px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .wb-radio-screen-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .wb-radio-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #a3a3a0;
+  }
+  .wb-radio-badge.live { background: rgba(34, 197, 94, 0.18); color: #4ade80; }
+  #wbRadioCanvas {
+    width: 100%;
+    height: 76px;
+    display: block;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .wb-radio-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  #wbRadioZoneTitle { font-size: 15px; font-weight: 700; }
+  #wbRadioTrackName { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; opacity: 0.7; }
+
+  .wb-radio-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .wb-knob-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin: 0 auto;
+    user-select: none;
+    touch-action: none;
+  }
+  .wb-knob-ring {
+    position: relative;
+    width: 128px;
+    height: 128px;
+    border-radius: 50%;
+    background: conic-gradient(
+      from 225deg,
+      #181817 0deg,
+      #181817 var(--vol-deg, 150deg),
+      rgba(24, 24, 23, 0.12) var(--vol-deg, 150deg),
+      rgba(24, 24, 23, 0.12) 270deg,
+      transparent 270deg
+    );
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: grab;
+  }
+  [data-theme="dark"] .wb-knob-ring {
+    background: conic-gradient(
+      from 225deg,
+      #f5f5f2 0deg,
+      #f5f5f2 var(--vol-deg, 150deg),
+      rgba(255, 255, 255, 0.14) var(--vol-deg, 150deg),
+      rgba(255, 255, 255, 0.14) 270deg,
+      transparent 270deg
+    );
+  }
+  .wb-knob-dial {
+    width: 104px;
+    height: 104px;
+    border-radius: 50%;
+    background: #f5f5f2;
+    border: 2px solid rgba(24, 24, 23, 0.15);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12), inset 0 2px 4px rgba(255, 255, 255, 0.8);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  [data-theme="dark"] .wb-knob-dial {
+    background: #1e1e1d;
+    border-color: rgba(255, 255, 255, 0.18);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  }
+  .wb-knob-pointer {
+    position: absolute;
+    inset: 0;
+    transform: rotate(var(--knob-rot, 15deg));
+    pointer-events: none;
+  }
+  .wb-knob-pointer::after {
+    content: '';
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 4px;
+    height: 14px;
+    border-radius: 99px;
+    background: #181817;
+  }
+  [data-theme="dark"] .wb-knob-pointer::after { background: #f5f5f2; }
+  .wb-knob-val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 16px; font-weight: 700; }
+  .wb-knob-sub {
+    font-size: 11px;
+    font-weight: 700;
+    opacity: 0.85;
+    max-width: 150px;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .wb-knob-sub.hidden { display: none; }
+  .wb-radio-btn-col { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 145px; }
+  .wb-radio-btn {
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(24, 24, 23, 0.18);
+    background: transparent;
+    color: inherit;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    text-align: center;
+  }
+  .wb-radio-btn.primary { background: #181817; color: #f5f5f2; border-color: #181817; }
+  .wb-radio-btn.primary.active { background: #16a34a; border-color: #16a34a; color: #ffffff; }
+  [data-theme="dark"] .wb-radio-btn { border-color: rgba(255, 255, 255, 0.2); }
+  [data-theme="dark"] .wb-radio-btn.primary { background: #f5f5f2; color: #181817; }
+  [data-theme="dark"] .wb-radio-btn.primary.active { background: #22c55e; color: #052e16; }
+

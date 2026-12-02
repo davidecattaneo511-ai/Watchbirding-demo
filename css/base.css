@@ -1,0 +1,258 @@
+    /* ==========================================================================
+       DESIGN TOKENS: MINIMAL B&W DAY / NIGHT THEME (EVERYBIRD-INSPIRED)
+       ========================================================================== */
+    :root,
+    [data-theme="light"] {
+      --bg: #ffffff;
+      --surface: #f6f6f6;
+      --surface-hover: #efefef;
+      --text: #0f0f0f;
+      --muted: #6b6b6b;
+      --border: #e5e5e5;
+      --inv-bg: #0f0f0f;
+      --inv-text: #ffffff;
+      --shadow-sticker: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.14));
+      --silhouette-filter: brightness(0) opacity(0.18);
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b0b0c;
+      --surface: #151517;
+      --surface-hover: #1e1e22;
+      --text: #f5f5f5;
+      --muted: #9a9aa2;
+      --border: #26262a;
+      --inv-bg: #f5f5f5;
+      --inv-text: #0b0b0c;
+      --shadow-sticker: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+      --silhouette-filter: brightness(0) invert(1) opacity(0.18);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      transition: background-color 0.2s ease, color 0.2s ease;
+      overflow-x: hidden;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    .surface-bg {
+      background-color: var(--surface);
+    }
+
+    .border-theme {
+      border-color: var(--border);
+    }
+
+    .text-muted-theme {
+      color: var(--muted);
+    }
+
+    .pill-inverted {
+      background-color: var(--inv-bg);
+      color: var(--inv-text);
+      border: 1px solid var(--inv-bg);
+      transition: opacity 0.15s ease, transform 0.12s ease;
+    }
+
+    .pill-inverted:active {
+      transform: scale(0.97);
+    }
+
+    .pill-outline {
+      background-color: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .pill-outline:hover {
+      background-color: var(--surface-hover);
+    }
+
+    .pill-outline:active {
+      transform: scale(0.97);
+    }
+
+    /* Live indicator pulse */
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.82); }
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background-color: var(--text);
+      animation: livePulse 1.8s ease-in-out infinite;
+    }
+
+    .live-dot.paused {
+      animation: none;
+      opacity: 0.3;
+    }
+
+    /* Free-floating sticker button (no box, proportional scale) */
+    .sticker-free {
+      position: relative;
+      display: inline-flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 2px;
+      margin: 0;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      flex-shrink: 0;
+    }
+
+    .sticker-free:hover {
+      transform: scale(1.06) translateY(-2px);
+      z-index: 10;
+    }
+
+    .sticker-free:active {
+      transform: scale(0.96);
+    }
+
+    .sticker-graphic {
+      object-fit: contain;
+      filter: var(--shadow-sticker);
+      user-select: none;
+      -webkit-user-drag: none;
+      display: block;
+    }
+
+    /* Perfectly centered SVG Lifer star badge on top-right of sticker */
+    .lifer-star {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background-color: var(--inv-bg);
+      color: var(--inv-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      line-height: 0;
+      border: 1.5px solid var(--bg);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .lifer-star svg {
+      width: 10px;
+      height: 10px;
+      display: block;
+      fill: currentColor;
+    }
+
+    /* Sticker entrance & pulse animations */
+    @keyframes stickerPopIn {
+      0% { opacity: 0; transform: scale(0.65) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    @keyframes stickerPing {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+
+    .animate-sticker-in {
+      animation: stickerPopIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .animate-sticker-pulse {
+      animation: stickerPing 0.48s ease;
+    }
+
+    /* BirdDex Pokédex cards */
+    .dex-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .dex-card:hover {
+      border-color: var(--text);
+      background-color: var(--surface-hover);
+      transform: translateY(-1px);
+    }
+
+    .dex-silhouette {
+      filter: var(--silhouette-filter);
+      user-select: none;
+    }
+
+    /* Minimal audio equalizer bars for Pokédex bird cry */
+    @keyframes cryBarBounce {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+
+    .cry-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 12px;
+    }
+
+    .cry-bars span {
+      width: 2px;
+      height: 100%;
+      background-color: currentColor;
+      border-radius: 9999px;
+      transform-origin: bottom;
+      animation: cryBarBounce 0.75s ease-in-out infinite;
+    }
+
+    .cry-bars span:nth-child(2) { animation-delay: 0.18s; }
+    .cry-bars span:nth-child(3) { animation-delay: 0.36s; }
+
+    /* Animazione movimento/tremolio stile Pokédex durante il verso */
+    @keyframes birdCryMotion {
+      0%   { transform: translate(0, 0) rotate(0deg) scale(1); }
+      10%  { transform: translate(-2px, -4px) rotate(-3.5deg) scale(1.04); }
+      20%  { transform: translate(2.5px, -2px) rotate(3deg) scale(1.03); }
+      30%  { transform: translate(-2px, -5px) rotate(-2.5deg) scale(1.05); }
+      42%  { transform: translate(1.5px, -1px) rotate(2deg) scale(1.02); }
+      55%  { transform: translate(-1px, -3px) rotate(-1.5deg) scale(1.03); }
+      70%  { transform: translate(1px, 0) rotate(1deg) scale(1.01); }
+      100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+    }
+
+    .bird-singing {
+      animation: birdCryMotion 0.9s cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite;
+      transform-origin: 50% 80%;
+      will-change: transform;
+    }
+
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background-color: var(--border);
+      border-radius: 9999px;
+    }
+

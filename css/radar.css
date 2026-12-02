@@ -1,0 +1,195 @@
+  #wbViewRadar { max-width: 720px; }
+  .wb-radar-shell { display: flex; flex-direction: column; gap: 16px; }
+
+  .wb-radar-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .wb-radar-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .wb-radar-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(24, 24, 23, 0.18);
+    background: transparent;
+    color: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .wb-radar-toggle.active {
+    background: #181817;
+    color: #f5f5f2;
+    border-color: #181817;
+  }
+  [data-theme="dark"] .wb-radar-toggle { border-color: rgba(255, 255, 255, 0.2); }
+  [data-theme="dark"] .wb-radar-toggle.active { background: #f5f5f2; color: #181817; }
+
+  .wb-radar-status {
+    font-size: 11px;
+    opacity: 0.7;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  .wb-radar-sec-title {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.6;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* 1. Griglia Erba Alta (Top 5 ordinati e grandi) */
+  .wb-radar-top-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+    gap: 14px 8px;
+    padding: 16px 10px 12px;
+    border-radius: 18px;
+    background: rgba(24, 24, 23, 0.03);
+    border: 1px dashed rgba(24, 24, 23, 0.18);
+  }
+  [data-theme="dark"] .wb-radar-top-grid {
+    background: rgba(255, 255, 255, 0.03);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+
+  /* 2. Griglie sottostanti (Probabile / Improbabile) */
+  .wb-radar-sub-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: 14px 8px;
+  }
+
+  .wb-radar-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  /* Cerchio nero con percentuale in alto */
+  .wb-radar-prob {
+    position: absolute;
+    top: -6px;
+    right: 2px;
+    z-index: 3;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #181817;
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  }
+  [data-theme="dark"] .wb-radar-prob {
+    background: #f5f5f2;
+    color: #181817;
+    border-color: #181817;
+  }
+  .wb-radar-item.is-small .wb-radar-prob {
+    min-width: 22px;
+    height: 22px;
+    font-size: 9px;
+    top: -4px;
+    right: 0;
+  }
+
+  .wb-radar-sprite {
+    width: 68px;
+    height: 68px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: bottom center;
+  }
+  .wb-radar-sprite img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.2));
+  }
+  .wb-radar-item.is-small .wb-radar-sprite {
+    width: 50px;
+    height: 50px;
+  }
+
+  /* LIVELLO 1 — ERBA ALTA: saltelli sul posto + scuotimento */
+  @keyframes wbErbaAltaHopShake {
+    0%, 58%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+    64% { transform: translateY(-11px) rotate(-6deg) scale(1.05); }
+    70% { transform: translateY(0) rotate(5deg) scale(0.96); }
+    76% { transform: translateY(-8px) rotate(-5deg) scale(1.03); }
+    82% { transform: translateY(0) rotate(4deg) scale(0.98); }
+    88% { transform: translateY(-3px) rotate(-2deg) scale(1); }
+  }
+  .wb-radar-item.is-top .wb-radar-sprite {
+    animation: wbErbaAltaHopShake 2.1s ease-in-out infinite;
+    animation-delay: var(--hop-delay, 0s);
+  }
+
+  /* LIVELLO 2 — PROBABILE: saltelli sul posto */
+  @keyframes wbProbHop {
+    0%, 70%, 100% { transform: translateY(0) scale(1); }
+    78% { transform: translateY(-7px) scale(1.03); }
+    86% { transform: translateY(0) scale(0.97); }
+    92% { transform: translateY(-3px) scale(1.01); }
+  }
+  .wb-radar-item.is-prob .wb-radar-sprite {
+    animation: wbProbHop 2.5s ease-in-out infinite;
+    animation-delay: var(--hop-delay, 0s);
+  }
+
+  /* LIVELLO 3 — IMPROBABILE: piccoli saltelli contenuti */
+  @keyframes wbImprobMiniHop {
+    0%, 82%, 100% { transform: translateY(0); }
+    89% { transform: translateY(-3px); }
+    95% { transform: translateY(0); }
+  }
+  .wb-radar-item.is-improb .wb-radar-sprite {
+    animation: wbImprobMiniHop 3.4s ease-in-out infinite;
+    animation-delay: var(--hop-delay, 0s);
+  }
+
+  .wb-radar-name {
+    margin-top: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.15;
+    max-width: 78px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .wb-radar-item.is-small .wb-radar-name {
+    font-size: 9px;
+    font-weight: 600;
+    opacity: 0.78;
+    max-width: 60px;
+  }
+

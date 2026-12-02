@@ -1,0 +1,262 @@
+    /* Scheda BirdDex a schermo intero */
+    #stickerSheetBackdrop.dex-fullscreen {
+      padding: 0 !important;
+      align-items: stretch !important;
+      justify-content: center !important;
+      background-color: var(--bg) !important;
+      backdrop-filter: none !important;
+    }
+
+    #stickerSheetBackdrop.dex-fullscreen #stickerSheetPanel {
+      width: 100% !important;
+      max-width: 100% !important;
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 0 !important;
+      border: none !important;
+      box-shadow: none !important;
+      overflow: hidden;
+      padding: 0 !important;
+    }
+
+    /* ==========================================================================
+       POKÉDEX 5ª GEN FULLSCREEN LAYOUT: SCHEDA + LISTA LATERALE + GRANDE ROTELLA
+       ========================================================================== */
+    #stickerSheetBackdrop.dex-fullscreen #dexFsShell {
+      display: flex;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    #stickerSheetBackdrop.dex-fullscreen #dexFsMainCol {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 100%;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    #dexGen5Sidebar {
+      display: none;
+    }
+
+    #stickerSheetBackdrop.dex-fullscreen #dexGen5Sidebar {
+      display: flex;
+      align-items: stretch;
+      flex-shrink: 0;
+      border-left: 1px solid var(--border);
+      background-color: var(--surface);
+      height: 100%;
+      position: relative;
+      z-index: 25;
+    }
+
+    /* Lista completa delle specie sulla destra */
+    .dex-side-list-wrap {
+      width: 248px;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+      border-right: 1px solid var(--border);
+      background-color: var(--bg);
+    }
+
+    .dex-side-list {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 6px;
+      scroll-behavior: smooth;
+    }
+
+    .dex-side-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 7px 9px;
+      margin-bottom: 3px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease, transform 0.1s ease;
+    }
+
+    .dex-side-item:hover {
+      background-color: var(--surface-hover);
+    }
+
+    .dex-side-item.active {
+      background-color: var(--inv-bg);
+      color: var(--inv-text);
+      font-weight: 600;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+    }
+
+    .dex-side-item.active .dex-side-num,
+    .dex-side-item.active .dex-side-status {
+      color: var(--inv-text);
+      opacity: 0.85;
+    }
+
+    /* Grande Rotella Tattile stile Pokédex 5ª Gen (Unima) */
+    .dex-wheel-col {
+      width: 58px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 12px 6px;
+      background-color: var(--surface);
+      user-select: none;
+      touch-action: none;
+    }
+
+    .dex-wheel-drum {
+      position: relative;
+      width: 42px;
+      height: min(340px, 56dvh);
+      border-radius: 9999px;
+      border: 1.5px solid var(--text);
+      background-color: var(--bg);
+      box-shadow: inset 0 12px 18px rgba(0, 0, 0, 0.14), inset 0 -12px 18px rgba(0, 0, 0, 0.14), 0 4px 14px rgba(0, 0, 0, 0.08);
+      overflow: hidden;
+      cursor: ns-resize;
+      touch-action: none;
+      --wheel-offset: 0px;
+    }
+
+    [data-theme="dark"] .dex-wheel-drum {
+      box-shadow: inset 0 14px 20px rgba(0, 0, 0, 0.72), inset 0 -14px 20px rgba(0, 0, 0, 0.72), 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    .dex-wheel-ridges {
+      position: absolute;
+      inset: -40px 0;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 11px,
+        var(--border) 11px,
+        var(--border) 13px,
+        var(--text) 13px,
+        var(--text) 14.5px,
+        transparent 14.5px,
+        transparent 18px
+      );
+      opacity: 0.55;
+      transform: translateY(var(--wheel-offset));
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    .dex-wheel-drum.dragging .dex-wheel-ridges {
+      opacity: 0.9;
+    }
+
+    .dex-wheel-center-notch {
+      position: absolute;
+      left: 4px;
+      right: 4px;
+      top: 50%;
+      height: 4px;
+      margin-top: -2px;
+      border-radius: 9999px;
+      background-color: var(--text);
+      pointer-events: none;
+      box-shadow: 0 0 0 2px var(--bg);
+    }
+
+    .dex-wheel-step-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background-color: var(--bg);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      cursor: pointer;
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+
+    .dex-wheel-step-btn:hover {
+      background-color: var(--surface-hover);
+    }
+
+    .dex-wheel-step-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* Mobile (< 768px): rotella compatta sempre a destra + drawer lista apribile */
+    @media (max-width: 767px) {
+      #stickerSheetBackdrop.dex-fullscreen .dex-side-list-wrap {
+        position: fixed;
+        top: 0;
+        right: 46px;
+        bottom: 0;
+        width: min(260px, 72vw);
+        z-index: 40;
+        border-left: 1px solid var(--border);
+        box-shadow: -10px 0 28px rgba(0, 0, 0, 0.22);
+        transform: translateX(120%);
+        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      #stickerSheetBackdrop.dex-fullscreen #dexGen5Sidebar.mobile-list-open .dex-side-list-wrap {
+        transform: translateX(0);
+      }
+
+      #stickerSheetBackdrop.dex-fullscreen .dex-wheel-col {
+        width: 46px;
+        padding: 10px 4px;
+      }
+
+      #stickerSheetBackdrop.dex-fullscreen .dex-wheel-drum {
+        width: 34px;
+        height: min(280px, 48dvh);
+      }
+    }
+
+    /* Pokédex-style phenology type badges */
+    .type-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      line-height: 1.4;
+      border: 1px solid transparent;
+    }
+
+    .type-stanziale   { background: #15803d; color: #ffffff; }
+    .type-nidificante { background: #b45309; color: #ffffff; }
+    .type-migratore   { background: #0369a1; color: #ffffff; }
+    .type-svernante   { background: #4338ca; color: #ffffff; }
+    .type-estivante   { background: #c2410c; color: #ffffff; }
+    .type-alloctona   { background: #6d28d9; color: #ffffff; }
+    .type-leggendario { background: #0f0f0f; color: #fde047; border-color: #eab308; }
+    .type-extra       { background: #52525b; color: #ffffff; }
+
+    [data-theme="dark"] .type-stanziale   { background: #166534; color: #dcfce7; border-color: #22c55e44; }
+    [data-theme="dark"] .type-nidificante { background: #92400e; color: #fef3c7; border-color: #f59e0b44; }
+    [data-theme="dark"] .type-migratore   { background: #075985; color: #e0f2fe; border-color: #38bdf844; }
+    [data-theme="dark"] .type-svernante   { background: #3730a3; color: #e0e7ff; border-color: #818cf844; }
+    [data-theme="dark"] .type-estivante   { background: #9a3412; color: #ffedd5; border-color: #fb923c44; }
+    [data-theme="dark"] .type-alloctona   { background: #5b21b6; color: #ede9fe; border-color: #a78bfa44; }
+    [data-theme="dark"] .type-leggendario { background: #422006; color: #fde047; border-color: #facc1566; }
+    [data-theme="dark"] .type-extra       { background: #27272a; color: #e4e4e7; border-color: #52525b; }
+

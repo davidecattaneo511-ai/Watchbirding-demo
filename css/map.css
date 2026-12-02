@@ -1,0 +1,264 @@
+  #wbViewMappa { max-width: 720px; }
+  .wb-map-shell { display: flex; flex-direction: column; gap: 12px; }
+
+  /* Sotto-menu Box | Ricerca | Avvistamenti */
+  .wb-map-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .wb-map-tabs {
+    display: flex;
+    gap: 4px;
+    background: rgba(24, 24, 23, 0.06);
+    padding: 3px;
+    border-radius: 999px;
+    flex: 1;
+  }
+  [data-theme="dark"] .wb-map-tabs { background: rgba(255, 255, 255, 0.08); }
+  .wb-map-tab {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: inherit;
+    opacity: 0.7;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 7px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .wb-map-tab.active {
+    background: #181817;
+    color: #f5f5f2;
+    opacity: 1;
+  }
+  [data-theme="dark"] .wb-map-tab.active { background: #f5f5f2; color: #181817; }
+
+  .wb-map-icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 1px solid rgba(24, 24, 23, 0.16);
+    background: transparent;
+    color: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  [data-theme="dark"] .wb-map-icon-btn { border-color: rgba(255, 255, 255, 0.18); }
+
+  /* Pannello Chiave eBird */
+  #wbMapCfgBox {
+    display: none;
+    padding: 12px;
+    border-radius: 14px;
+    background: rgba(24, 24, 23, 0.04);
+    border: 1px solid rgba(24, 24, 23, 0.1);
+    font-size: 12px;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #wbMapCfgBox.open { display: flex; }
+  [data-theme="dark"] #wbMapCfgBox { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.12); }
+
+  /* Barra controlli dinamica */
+  .wb-map-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .wb-map-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .wb-map-input {
+    flex: 1;
+    min-width: 160px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(24, 24, 23, 0.18);
+    background: transparent;
+    color: inherit;
+    font-size: 13px;
+  }
+  [data-theme="dark"] .wb-map-input { border-color: rgba(255, 255, 255, 0.2); }
+  .wb-map-pill {
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(24, 24, 23, 0.18);
+    background: transparent;
+    color: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .wb-map-pill.active {
+    background: #181817;
+    color: #f5f5f2;
+    border-color: #181817;
+  }
+  [data-theme="dark"] .wb-map-pill { border-color: rgba(255, 255, 255, 0.2); }
+  [data-theme="dark"] .wb-map-pill.active { background: #f5f5f2; color: #181817; }
+
+  /* Suggerimenti specie */
+  #wbMapSuggest {
+    display: none;
+    max-height: 170px;
+    overflow-y: auto;
+    border: 1px solid rgba(24, 24, 23, 0.14);
+    border-radius: 12px;
+    background: var(--bg, #fff);
+  }
+  [data-theme="dark"] #wbMapSuggest { background: #1e1e1d; border-color: rgba(255, 255, 255, 0.14); }
+  .wb-map-sug-item {
+    padding: 8px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    border-bottom: 1px solid rgba(24, 24, 23, 0.06);
+    display: flex;
+    justify-content: space-between;
+  }
+  .wb-map-sug-item:hover { background: rgba(24, 24, 23, 0.05); }
+
+  /* Contenitore Mappa Leaflet */
+  .wb-map-stage {
+    position: relative;
+    width: 100%;
+    height: 58dvh;
+    min-height: 360px;
+    border-radius: 18px;
+    overflow: hidden;
+    border: 1px solid rgba(24, 24, 23, 0.14);
+    z-index: 1;
+  }
+  #wbLeafletMap { width: 100%; height: 100%; z-index: 1; }
+  .wb-map-gps-btn {
+    position: absolute;
+    right: 12px;
+    bottom: 14px;
+    z-index: 400;
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    border: 1px solid rgba(24, 24, 23, 0.18);
+    background: #ffffff;
+    color: #181817;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  #wbMapStatus {
+    font-size: 11px;
+    opacity: 0.72;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  /* Tile OSM in stile minimale WatchBirding (zero API key) */
+  #wbLeafletMap .leaflet-tile-pane {
+    filter: grayscale(85%) contrast(95%) brightness(103%);
+  }
+  [data-theme="dark"] #wbLeafletMap .leaflet-tile-pane {
+    filter: grayscale(100%) invert(92%) contrast(90%);
+  }
+
+  /* Sticker liberi senza cerchio né ritagli */
+  .wb-sticker-pin {
+    width: 52px;
+    height: 52px;
+    background: transparent;
+    border: none;
+    overflow: visible;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .wb-sticker-pin img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.35));
+    transition: transform 0.15s ease;
+  }
+  .wb-sticker-pin img:hover {
+    transform: scale(1.15);
+  }
+  .wb-dot-pin {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #181817;
+    border: 2px solid #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  }
+  .wb-user-pin {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #2563eb;
+    border: 3px solid #ffffff;
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.28);
+  }
+  /* Cluster minimali in stile WatchBirding */
+  .wb-cluster-pin {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #181817;
+    color: #f5f5f2;
+    border: 2.5px solid #ffffff;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    font-weight: 800;
+  }
+  [data-theme="dark"] .wb-cluster-pin {
+    background: #f5f5f2;
+    color: #181817;
+    border-color: #181817;
+  }
+.wb-aufugo-wrap {
+    position: relative;
+    width: 52px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .wb-aufugo-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.35));
+  }
+  .wb-aufugo-badge {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    z-index: 4;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: #dc2626;
+    color: #ffffff;
+    border: 1.5px solid #ffffff;
+    font-size: 13px;
+    font-weight: 900;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+  }
+

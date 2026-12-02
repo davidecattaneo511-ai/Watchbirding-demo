@@ -1,0 +1,281 @@
+  #wbViewSquadra, #wbViewMedaglie { max-width: 680px; }
+
+  /* 1. Rimuove l'ombra quadrata tagliata dagli sticker */
+  .wb-squad-sprite img,
+  .wb-sqm-sprite img {
+    filter: none !important;
+  }
+
+  /* Griglia 6 cerchi Squadra */
+  .wb-squad-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px 12px;
+    margin-top: 16px;
+  }
+  .wb-squad-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .wb-squad-circle {
+    position: relative;
+    width: 92px;
+    height: 92px;
+    border-radius: 50%;
+    border: 2px solid rgba(24, 24, 23, 0.16);
+    background: rgba(24, 24, 23, 0.03);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .wb-squad-circle.is-empty { border-style: dashed; opacity: 0.55; }
+  .wb-squad-circle.is-next-empty { border-style: dashed; border-color: #181817; opacity: 0.9; }
+  [data-theme="dark"] .wb-squad-circle { border-color: rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.04); }
+  [data-theme="dark"] .wb-squad-circle.is-next-empty { border-color: #f5f5f2; }
+
+  .wb-squad-num {
+    position: absolute;
+    top: -4px;
+    left: -4px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #181817;
+    color: #f5f5f2;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  [data-theme="dark"] .wb-squad-num { background: #f5f5f2; color: #181817; }
+
+  .wb-squad-sprite {
+    width: 74px;
+    height: 74px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: wbProbHop 2.3s ease-in-out infinite;
+    animation-delay: var(--hop-delay, 0s);
+  }
+  .wb-squad-sprite img { width: 100%; height: 100%; object-fit: contain; }
+  .wb-squad-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-align: center;
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 3. Picker Life List ancorato in alto (niente salto con tastiera, scorre fino alla Z) */
+  .wb-squad-picker-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 1240;
+    background: rgba(0, 0, 0, 0.55);
+    display: none;
+    align-items: flex-start;
+    justify-content: center;
+    padding: max(14px, env(safe-area-inset-top)) 12px 14px;
+  }
+  .wb-squad-picker-bg.open { display: flex; }
+  .wb-squad-picker {
+    width: 100%;
+    max-width: 540px;
+    height: 78dvh;
+    background: var(--bg, #ffffff);
+    color: inherit;
+    border-radius: 20px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+  }
+  [data-theme="dark"] .wb-squad-picker { background: #181817; }
+  .wb-squad-picker-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-bottom: 16px;
+  }
+  .wb-squad-pick-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    border: 1px solid rgba(24, 24, 23, 0.1);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  [data-theme="dark"] .wb-squad-pick-row { border-color: rgba(255, 255, 255, 0.12); }
+  .wb-squad-pick-row img { width: 38px; height: 38px; object-fit: contain; }
+
+  /* 2. Scheda Fullscreen Membro Squadra con cerchio e animazione verso */
+  #wbSquadModal {
+    position: fixed;
+    inset: 0;
+    z-index: 1260;
+    background: var(--bg, #ffffff);
+    color: inherit;
+    display: none;
+    flex-direction: column;
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+  #wbSquadModal.open { display: flex; }
+  [data-theme="dark"] #wbSquadModal { background: #121211; }
+
+  .wb-sqm-inner {
+    width: 100%;
+    max-width: 540px;
+    margin: 0 auto;
+    padding: 0 18px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    flex: 1;
+  }
+  .wb-sqm-top { display: flex; align-items: center; justify-content: space-between; }
+  .wb-sqm-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 6px;
+    padding: 6px 0;
+  }
+  .wb-sqm-circle {
+    width: 152px;
+    height: 152px;
+    border-radius: 50%;
+    border: 2px solid rgba(24, 24, 23, 0.16);
+    background: rgba(24, 24, 23, 0.03);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  [data-theme="dark"] .wb-sqm-circle {
+    border-color: rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .wb-sqm-circle.is-singing {
+    border-color: #181817;
+    box-shadow: 0 0 0 6px rgba(24, 24, 23, 0.08);
+  }
+  [data-theme="dark"] .wb-sqm-circle.is-singing {
+    border-color: #f5f5f2;
+    box-shadow: 0 0 0 6px rgba(245, 245, 242, 0.1);
+  }
+  .wb-sqm-sprite {
+    width: 122px;
+    height: 122px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: bottom center;
+  }
+  .wb-sqm-sprite img { width: 100%; height: 100%; object-fit: contain; }
+  @keyframes wbSqmSing {
+    0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+    20% { transform: translateY(-8px) rotate(-5deg) scale(1.04); }
+    40% { transform: translateY(0) rotate(4deg) scale(0.97); }
+    60% { transform: translateY(-6px) rotate(-4deg) scale(1.03); }
+    80% { transform: translateY(0) rotate(2deg) scale(0.99); }
+  }
+  .wb-sqm-circle.is-singing .wb-sqm-sprite {
+    animation: wbSqmSing 0.9s ease-in-out infinite;
+  }
+
+  .wb-sqm-info-card {
+    border: 1px solid rgba(24, 24, 23, 0.12);
+    border-radius: 16px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+  }
+  [data-theme="dark"] .wb-sqm-info-card { border-color: rgba(255, 255, 255, 0.14); }
+  #wbSquadMiniMap {
+    width: 100%;
+    height: 165px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgba(24, 24, 23, 0.14);
+  }
+  #wbSquadMiniMap .leaflet-tile-pane { filter: grayscale(85%) contrast(95%) brightness(103%); }
+  [data-theme="dark"] #wbSquadMiniMap .leaflet-tile-pane { filter: grayscale(100%) invert(92%) contrast(90%); }
+
+  /* 4. Schemino Evolutivo Squadra + Albero Radiale BirdDex Nazionale */
+  .wb-evo-card {
+    border: 1px solid rgba(24, 24, 23, 0.12);
+    border-radius: 16px;
+    padding: 14px;
+    background: rgba(24, 24, 23, 0.02);
+  }
+  [data-theme="dark"] .wb-evo-card {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .wb-evo-title {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.65;
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .wb-evo-fan-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .wb-evo-fan-wrap svg {
+    display: block;
+    margin: 0 auto;
+    max-width: 100%;
+    height: auto;
+  }
+
+  .wb-sqm-actions { display: flex; gap: 10px; margin-top: 6px; }
+  .wb-sqm-btn {
+    flex: 1;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(24, 24, 23, 0.18);
+    background: transparent;
+    color: inherit;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .wb-sqm-btn.danger { color: #dc2626; border-color: rgba(220, 38, 38, 0.4); }
+  .wb-sqm-order-bar {
+    display: none;
+    gap: 8px;
+    justify-content: center;
+    padding: 8px;
+    border-radius: 12px;
+    background: rgba(24, 24, 23, 0.05);
+  }
+  .wb-sqm-order-bar.open { display: flex; }
+  [data-theme="dark"] .wb-sqm-order-bar { background: rgba(255, 255, 255, 0.07); }
+
