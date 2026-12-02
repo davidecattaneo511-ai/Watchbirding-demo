@@ -1,5 +1,5 @@
 
-const CACHE_NAME = 'watchbirding-offline-v9';
+const CACHE_NAME = 'watchbirding-offline-v10';
 const PRIVATE_CARDS_CACHE = 'wb-private-cards-v1';
 
 const CORE_ASSETS = [
@@ -45,7 +45,7 @@ self.addEventListener('fetch', (event) => {
 
   const isCodeOrDoc = isSameOrigin && (
     event.request.mode === 'navigate' ||
-    /\.(html|js|css|json)$/i.test(url.pathname) ||
+    /\.(html|js|css|json|wbcard)$/i.test(url.pathname) ||
     url.pathname.endsWith('/')
   );
 

@@ -102,9 +102,30 @@
     return new Blob([plainBuf], { type: encJson.mime || 'image/png' });
   }
 
+  async function blobToSafeMediaUrl(blob, mime) {
+    const cleanMime = String(mime || blob.type || '').toLowerCase();
+    // Su iOS Safari le GIF da blob: URL o Cache API possono bloccarsi sul 1° frame: Data URL base64 anima sempre
+    if (cleanMime.includes('gif')) {
+      const typedBlob = blob.type === 'image/gif' ? blob : new Blob([blob], { type: 'image/gif' });
+      return new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(String(fr.result || ''));
+        fr.onerror = () => reject(new Error('Errore lettura GIF'));
+        fr.readAsDataURL(typedBlob);
+      });
+    }
+    return URL.createObjectURL(blob);
+  }
+
+  function revokeAssetUrl(u) {
+    if (typeof u === 'string' && u.startsWith('blob:')) {
+      URL.revokeObjectURL(u);
+    }
+  }
+
   async function loadManifest() {
     if (manifestData) return manifestData;
-    const res = await fetch(CARDS_MANIFEST_URL, { cache: 'no-cache' });
+    const res = await fetch(`${CARDS_MANIFEST_URL}?t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`Manifest non trovato (${res.status})`);
     manifestData = await res.json();
     return manifestData;
@@ -191,7 +212,7 @@
     customCardsMeta = customCardsMeta.filter(c => c.id !== cardId);
     const oldUrl = unlockedAssets.get(cardId);
     if (oldUrl) {
-      URL.revokeObjectURL(oldUrl);
+      revokeAssetUrl(oldUrl);
       unlockedAssets.delete(cardId);
     }
     if ('caches' in window) {
@@ -221,16 +242,22 @@
       }
 
       const targets = [];
-      if (manifest.avatar) targets.push({ id: manifest.avatar.id, isBase: true });
-      (manifest.cards || []).forEach(c => targets.push({ id: c.id, isBase: true }));
-      customCardsMeta.forEach(c => targets.push({ id: c.id, isBase: false }));
+      if (manifest.avatar) targets.push({ id: manifest.avatar.id, expectedMime: manifest.avatar.mime || '', isBase: true });
+      (manifest.cards || []).forEach(c => targets.push({ id: c.id, expectedMime: c.mime || '', isBase: true }));
+      customCardsMeta.forEach(c => targets.push({ id: c.id, expectedMime: '', isBase: false }));
 
       let restoredBase = 0;
       for (const item of targets) {
         const match = (await cache.match(`/__wb_unlocked/${item.id}`)) || (await cache.match(`/__wb_unlocked/${item.id}.png`));
         if (match) {
-          const blob = await match.blob();
-          unlockedAssets.set(item.id, URL.createObjectURL(blob));
+          const cachedMime = match.headers.get('Content-Type') || '';
+          if (item.expectedMime === 'image/gif' && cachedMime && cachedMime !== 'image/gif') {
+            continue; // Forza ri-sblocco se in cache c'era ancora la vecchia versione statica PNG
+          }
+          const rawBuf = await match.arrayBuffer();
+          const mime = cachedMime || item.expectedMime || 'image/png';
+          const blob = new Blob([rawBuf], { type: mime });
+          unlockedAssets.set(item.id, await blobToSafeMediaUrl(blob, mime));
           if (item.isBase) restoredBase++;
         }
       }
@@ -253,6 +280,7 @@
     if (authStatusEl) authStatusEl.textContent = 'Decifratura e salvataggio in cache locale...';
 
     try {
+      manifestData = null; // Aggiorna sempre manifest e file .wbcard bypassando la cache HTTP
       const manifest = await loadManifest();
       const targets = [];
       if (manifest.avatar) targets.push(manifest.avatar);
@@ -262,17 +290,18 @@
       const nextMap = new Map();
 
       for (const item of targets) {
-        const res = await fetch(item.file, { cache: 'no-cache' });
+        const res = await fetch(`${item.file}?t=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error(`Impossibile leggere ${item.file}`);
         const encJson = await res.json();
         const plainBlob = await decryptWbCardBlob(encJson, code);
+        const mime = encJson.mime || 'image/png';
         if (cache) {
           await cache.put(
             `/__wb_unlocked/${item.id}`,
-            new Response(plainBlob, { headers: { 'Content-Type': encJson.mime || 'image/png' } })
+            new Response(plainBlob, { headers: { 'Content-Type': mime } })
           );
         }
-        nextMap.set(item.id, URL.createObjectURL(plainBlob));
+        nextMap.set(item.id, await blobToSafeMediaUrl(plainBlob, mime));
       }
 
       // Preserva eventuali schede custom già caricate in questa sessione
@@ -280,7 +309,7 @@
         if (unlockedAssets.has(c.id)) nextMap.set(c.id, unlockedAssets.get(c.id));
       });
       unlockedAssets.forEach((u, k) => {
-        if (!customCardsMeta.some(c => c.id === k)) URL.revokeObjectURL(u);
+        if (!customCardsMeta.some(c => c.id === k)) revokeAssetUrl(u);
       });
 
       unlockedAssets = nextMap;
@@ -295,7 +324,7 @@
   }
 
   async function lockAndClearCache() {
-    unlockedAssets.forEach(u => URL.revokeObjectURL(u));
+    unlockedAssets.forEach(u => revokeAssetUrl(u));
     unlockedAssets.clear();
     customCardsMeta = [];
     isUnlocked = false;
