@@ -116,8 +116,11 @@
   }
 
   function openSpeciesInBirdDex(sp) {
-    closeBtn.click();
     if (!sp || !sp.code) return;
+
+    // Mantiene aperto il modulo Scanner sotto al BirdDex fullscreen (z-index 35 < 1200)
+    // fermando solo la camera in background per risparmiare batteria: al ritorno riavvia il mirino
+    stopCamera();
 
     try {
       scanOpenSfx.currentTime = 0;
@@ -403,6 +406,7 @@
         audio: false
       });
       video.srcObject = mediaStream;
+      video.play().catch(() => {});
 
       const track = mediaStream.getVideoTracks()[0];
       if (track && typeof track.getCapabilities === 'function') {
@@ -422,10 +426,13 @@
       mediaStream.getTracks().forEach(t => t.stop());
       mediaStream = null;
     }
+    if (video) {
+      video.srcObject = null;
+      video.style.transform = '';
+    }
     hwZoomCaps = null;
     currentZoom = 1;
     digitalZoom = 1;
-    if (video) video.style.transform = '';
     updateZoomUI();
   }
 
@@ -459,9 +466,19 @@
 
   closeBtn.onclick = () => {
     stopCamera();
+    const wasOpen = modal.classList.contains('open');
     modal.classList.remove('open');
     modal.setAttribute('aria-hidden', 'true');
+    if (wasOpen && document.querySelector('.wb-nav-tab.is-active')?.dataset.tab === 'scanner') {
+      window.wbNav?.closeScannerToLastTab?.();
+    }
   };
+
+  window.addEventListener('wb:sheet-closed', () => {
+    if (modal.classList.contains('open')) {
+      startCamera();
+    }
+  });
 
   resetBtn.onclick = startCamera;
   galleryBtn.onclick = () => { unlockScanSfx(); fileInput.click(); };

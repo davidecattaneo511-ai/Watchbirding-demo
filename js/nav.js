@@ -142,7 +142,10 @@
     if (modal && modal.classList.contains('open') && closeBtn) closeBtn.click();
   }
 
+  let lastNonScannerTab = 'sonar';
+
   function syncTab(tabId) {
+    if (tabId && tabId !== 'scanner') lastNonScannerTab = tabId;
     navBar.querySelectorAll('.wb-nav-tab').forEach(btn => {
       const active = btn.dataset.tab === tabId;
       btn.classList.toggle('is-active', active);
@@ -194,5 +197,9 @@
   updateHeaderHeightVar();
   window.addEventListener('resize', updateHeaderHeightVar);
 
-  window.wbNav = { setActiveTab, syncTab };
+  window.wbNav = {
+    setActiveTab,
+    syncTab,
+    closeScannerToLastTab: () => setActiveTab(lastNonScannerTab)
+  };
 })();

@@ -1214,6 +1214,7 @@ function closeStickerSheet() {
     backdrop.classList.remove('flex', 'dex-fullscreen', 'over-modal');
   }
   document.body.style.overflow = '';
+  window.dispatchEvent(new CustomEvent('wb:sheet-closed'));
 }
 
 /**

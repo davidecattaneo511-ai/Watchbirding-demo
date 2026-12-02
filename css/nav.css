@@ -175,7 +175,10 @@
     padding: 0 16px;
     box-sizing: border-box;
   }
-  .wb-extra-view.active { display: block; }
+  .wb-extra-view.active {
+    display: block;
+    flex: 1 0 auto;
+  }
   .wb-card-panel {
     border: 1px solid rgba(24, 24, 23, 0.12);
     border-radius: 20px;

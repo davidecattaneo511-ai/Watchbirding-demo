@@ -1,6 +1,6 @@
 'use strict';
 
-/* === MOTORE ALBERO EVOLUTIVO RADIALE v2 (STICKER + TOP BIRDDEX + FULLSCREEN ORIZZONTALE) === */
+/* === MOTORE ALBERO EVOLUTIVO RADIALE v3 (TASSONOMIA COMPLETA 584 SPECIE + STIME TIMETREE/STILLER 2024/OLIVEROS 2019) === */
 (function initEverybirdPhyloEngine() {
   const ORDER_LABELS = {
     Passeriformes: 'Passeriformi',
@@ -11,39 +11,43 @@
     Bucerotiformes: 'Upupe',
     Strigiformes: 'Gufi e civette',
     Accipitriformes: 'Aquile e poiane',
-    Pelecaniformes: 'Aironi e ibis',
+    Pelecaniformes: 'Aironi, ibis e pellicani',
     Suliformes: 'Cormorani e sule',
     Ciconiiformes: 'Cicogne',
-    Procellariiformes: 'Berte e procellarie',
+    Procellariiformes: 'Berte e albatri',
     Gaviiformes: 'Strolaghe',
-    Charadriiformes: 'Limicoli e gabbiani',
+    Charadriiformes: 'Limicoli, gabbiani e alche',
     Gruiformes: 'Gru e rallidi',
     Apodiformes: 'Rondoni',
     Caprimulgiformes: 'Succiacapre',
     Otidiformes: 'Otarde',
     Cuculiformes: 'Cuculi',
+    Pterocliformes: 'Granduli e sirratti',
     Columbiformes: 'Piccioni e tortore',
     Podicipediformes: 'Svassi',
     Phoenicopteriformes: 'Fenicotteri',
-    Anseriformes: 'Anatre e oche',
+    Anseriformes: 'Anatre, oche e cigni',
     Galliformes: 'Galliformi'
   };
 
+  // Stime divergenza stelo dell'ordine in MYA (Stiller et al. 2024 Nature / Prum et al. 2015 / TimeTree)
   const ORDER_MYA = {
-    Passeriformes: 54, Psittaciformes: 54, Falconiformes: 54,
-    Piciformes: 50, Coraciiformes: 50, Bucerotiformes: 52,
-    Strigiformes: 58, Accipitriformes: 58,
-    Pelecaniformes: 55, Suliformes: 55, Ciconiiformes: 55,
-    Procellariiformes: 58, Gaviiformes: 58,
-    Charadriiformes: 61, Gruiformes: 62,
-    Apodiformes: 56, Caprimulgiformes: 63,
-    Otidiformes: 61, Cuculiformes: 61, Columbiformes: 62,
+    Passeriformes: 57, Psittaciformes: 57, Falconiformes: 60,
+    Piciformes: 52, Coraciiformes: 52, Bucerotiformes: 54,
+    Strigiformes: 61, Accipitriformes: 61,
+    Pelecaniformes: 57, Suliformes: 57, Ciconiiformes: 58,
+    Procellariiformes: 60, Gaviiformes: 60,
+    Charadriiformes: 65, Gruiformes: 63,
+    Apodiformes: 63, Caprimulgiformes: 63,
+    Otidiformes: 61, Cuculiformes: 61,
+    Pterocliformes: 62, Columbiformes: 62,
     Podicipediformes: 56, Phoenicopteriformes: 56,
-    Anseriformes: 72, Galliformes: 72
+    Anseriformes: 68, Galliformes: 68
   };
 
+  // Cladogramma completo degli ordini avifauna italiana (Neognathae ~88 MYA, K-Pg ~66 MYA)
   const AVIAN_CLADOGRAM = {
-    id: 'Neognathae', mya: 86, children: [
+    id: 'Neognathae', mya: 88, children: [
       {
         id: 'Neoaves', mya: 69, children: [
           {
@@ -51,7 +55,7 @@
               {
                 id: 'Australaves', mya: 60, children: [
                   {
-                    id: 'Psittacopasserae', mya: 54, children: [
+                    id: 'Psittacopasserae', mya: 57, children: [
                       { order: 'Passeriformes', mya: 0 },
                       { order: 'Psittaciformes', mya: 0 }
                     ]
@@ -64,7 +68,7 @@
                   {
                     id: 'Coraciimorphae', mya: 56, children: [
                       {
-                        id: 'Picocoraciae', mya: 50, children: [
+                        id: 'Picocoraciae', mya: 52, children: [
                           { order: 'Piciformes', mya: 0 },
                           { order: 'Coraciiformes', mya: 0 }
                         ]
@@ -73,7 +77,7 @@
                     ]
                   },
                   {
-                    id: 'Accipitrimorphae_Strig', mya: 59, children: [
+                    id: 'Accipitrimorphae_Strig', mya: 61, children: [
                       { order: 'Strigiformes', mya: 0 },
                       { order: 'Accipitriformes', mya: 0 }
                     ]
@@ -85,14 +89,14 @@
           {
             id: 'Aequornithes', mya: 62, children: [
               {
-                id: 'Pelecanimorphae', mya: 55, children: [
+                id: 'Pelecanimorphae', mya: 58, children: [
                   { order: 'Pelecaniformes', mya: 0 },
                   { order: 'Suliformes', mya: 0 },
                   { order: 'Ciconiiformes', mya: 0 }
                 ]
               },
               {
-                id: 'Austrodyptornithes', mya: 58, children: [
+                id: 'Austrodyptornithes', mya: 60, children: [
                   { order: 'Procellariiformes', mya: 0 },
                   { order: 'Gaviiformes', mya: 0 }
                 ]
@@ -100,7 +104,7 @@
             ]
           },
           {
-            id: 'Cursorimorphae', mya: 63, children: [
+            id: 'Cursorimorphae', mya: 65, children: [
               { order: 'Charadriiformes', mya: 0 },
               { order: 'Gruiformes', mya: 0 }
             ]
@@ -119,7 +123,12 @@
                   { order: 'Cuculiformes', mya: 0 }
                 ]
               },
-              { order: 'Columbiformes', mya: 0 }
+              {
+                id: 'Columbimorphae', mya: 62, children: [
+                  { order: 'Columbiformes', mya: 0 },
+                  { order: 'Pterocliformes', mya: 0 }
+                ]
+              }
             ]
           },
           {
@@ -131,7 +140,7 @@
         ]
       },
       {
-        id: 'Galloanserae', mya: 72, children: [
+        id: 'Galloanserae', mya: 68, children: [
           { order: 'Anseriformes', mya: 0 },
           { order: 'Galliformes', mya: 0 }
         ]
@@ -139,63 +148,368 @@
     ]
   };
 
-  const FAM_TO_ORDER = {
-    anatidae: 'Anseriformes', phasianidae: 'Galliformes', odontophoridae: 'Galliformes',
-    phoenicopteridae: 'Phoenicopteriformes', podicipedidae: 'Podicipediformes',
-    columbidae: 'Columbiformes', cuculidae: 'Cuculiformes', otididae: 'Otidiformes',
-    caprimulgidae: 'Caprimulgiformes', apodidae: 'Apodiformes',
-    rallidae: 'Gruiformes', gruidae: 'Gruiformes',
-    charadriidae: 'Charadriiformes', scolopacidae: 'Charadriiformes', laridae: 'Charadriiformes',
-    recurvirostridae: 'Charadriiformes', haematopodidae: 'Charadriiformes', burhinidae: 'Charadriiformes',
-    glareolidae: 'Charadriiformes', stercorariidae: 'Charadriiformes', alcidae: 'Charadriiformes',
-    gaviidae: 'Gaviiformes', procellariidae: 'Procellariiformes', hydrobatidae: 'Procellariiformes',
-    ciconiidae: 'Ciconiiformes', phalacrocoracidae: 'Suliformes', sulidae: 'Suliformes',
-    ardeidae: 'Pelecaniformes', threskiornithidae: 'Pelecaniformes', pelecanidae: 'Pelecaniformes',
-    accipitridae: 'Accipitriformes', pandionidae: 'Accipitriformes',
-    strigidae: 'Strigiformes', tytonidae: 'Strigiformes',
-    upupidae: 'Bucerotiformes', alcedinidae: 'Coraciiformes', meropidae: 'Coraciiformes', coraciidae: 'Coraciiformes',
-    picidae: 'Piciformes', falconidae: 'Falconiformes', psittaculidae: 'Psittaciformes', psittacidae: 'Psittaciformes'
+  // Mappatura completa Genere -> { order, family, clade? } per tutte le 584 specie italiane
+  const GENUS_TAXONOMY = {
+    // Anseriformes -> Anatidae (con sottofamiglie/tribù reali per navigazione chiara)
+    cygnus:      { order: 'Anseriformes', family: 'Cigni e Oche (Anserinae)', famLat: 'Anatidae' },
+    anser:       { order: 'Anseriformes', family: 'Cigni e Oche (Anserinae)', famLat: 'Anatidae' },
+    branta:      { order: 'Anseriformes', family: 'Cigni e Oche (Anserinae)', famLat: 'Anatidae' },
+    tadorna:     { order: 'Anseriformes', family: 'Volpoche e Casarche (Tadorninae)', famLat: 'Anatidae' },
+    alopochen:   { order: 'Anseriformes', family: 'Volpoche e Casarche (Tadorninae)', famLat: 'Anatidae' },
+    anas:        { order: 'Anseriformes', family: 'Anatre di superficie (Anatini)', famLat: 'Anatidae' },
+    mareca:      { order: 'Anseriformes', family: 'Anatre di superficie (Anatini)', famLat: 'Anatidae' },
+    spatula:     { order: 'Anseriformes', family: 'Anatre di superficie (Anatini)', famLat: 'Anatidae' },
+    sibirionetta:{ order: 'Anseriformes', family: 'Anatre di superficie (Anatini)', famLat: 'Anatidae' },
+    marmaronetta:{ order: 'Anseriformes', family: 'Anatre di superficie (Anatini)', famLat: 'Anatidae' },
+    aix:         { order: 'Anseriformes', family: 'Anatre di superficie (Anatini)', famLat: 'Anatidae' },
+    callonetta:  { order: 'Anseriformes', family: 'Anatre di superficie (Anatini)', famLat: 'Anatidae' },
+    aythya:      { order: 'Anseriformes', family: 'Anatre tuffatrici (Aythyini)', famLat: 'Anatidae' },
+    netta:       { order: 'Anseriformes', family: 'Anatre tuffatrici (Aythyini)', famLat: 'Anatidae' },
+    mergus:      { order: 'Anseriformes', family: 'Smerghi ed Edredoni (Mergini)', famLat: 'Anatidae' },
+    mergellus:   { order: 'Anseriformes', family: 'Smerghi ed Edredoni (Mergini)', famLat: 'Anatidae' },
+    bucephala:   { order: 'Anseriformes', family: 'Smerghi ed Edredoni (Mergini)', famLat: 'Anatidae' },
+    somateria:   { order: 'Anseriformes', family: 'Smerghi ed Edredoni (Mergini)', famLat: 'Anatidae' },
+    melanitta:   { order: 'Anseriformes', family: 'Smerghi ed Edredoni (Mergini)', famLat: 'Anatidae' },
+    clangula:    { order: 'Anseriformes', family: 'Smerghi ed Edredoni (Mergini)', famLat: 'Anatidae' },
+    histrionicus:{ order: 'Anseriformes', family: 'Smerghi ed Edredoni (Mergini)', famLat: 'Anatidae' },
+    oxyura:      { order: 'Anseriformes', family: 'Gobbi (Oxyurini)', famLat: 'Anatidae' },
+
+    // Galliformes
+    phasianus:   { order: 'Galliformes', family: 'Phasianidae' },
+    coturnix:    { order: 'Galliformes', family: 'Phasianidae' },
+    alectoris:   { order: 'Galliformes', family: 'Phasianidae' },
+    perdix:      { order: 'Galliformes', family: 'Phasianidae' },
+    lagopus:     { order: 'Galliformes', family: 'Phasianidae' },
+    lyrurus:     { order: 'Galliformes', family: 'Phasianidae' },
+    tetrao:      { order: 'Galliformes', family: 'Phasianidae' },
+    tetrastes:   { order: 'Galliformes', family: 'Phasianidae' },
+    francolinus: { order: 'Galliformes', family: 'Phasianidae' },
+    pternistis:  { order: 'Galliformes', family: 'Phasianidae' },
+    colinus:     { order: 'Galliformes', family: 'Odontophoridae' },
+
+    // Phoenicopteriformes & Podicipediformes & Gaviiformes
+    phoenicopterus: { order: 'Phoenicopteriformes', family: 'Phoenicopteridae' },
+    phoeniconaias:  { order: 'Phoenicopteriformes', family: 'Phoenicopteridae' },
+    tachybaptus: { order: 'Podicipediformes', family: 'Podicipedidae' },
+    podiceps:    { order: 'Podicipediformes', family: 'Podicipedidae' },
+    gavia:       { order: 'Gaviiformes', family: 'Gaviidae' },
+
+    // Procellariiformes
+    diomedea:     { order: 'Procellariiformes', family: 'Diomedeidae' },
+    thalassarche: { order: 'Procellariiformes', family: 'Diomedeidae' },
+    oceanites:    { order: 'Procellariiformes', family: 'Oceanitidae' },
+    hydrobates:   { order: 'Procellariiformes', family: 'Hydrobatidae' },
+    calonectris:  { order: 'Procellariiformes', family: 'Procellariidae' },
+    ardenna:      { order: 'Procellariiformes', family: 'Procellariidae' },
+    puffinus:     { order: 'Procellariiformes', family: 'Procellariidae' },
+    fulmarus:     { order: 'Procellariiformes', family: 'Procellariidae' },
+    daption:      { order: 'Procellariiformes', family: 'Procellariidae' },
+    bulweria:     { order: 'Procellariiformes', family: 'Procellariidae' },
+
+    // Pelecaniformes, Suliformes, Ciconiiformes
+    pelecanus:    { order: 'Pelecaniformes', family: 'Pelecanidae' },
+    botaurus:     { order: 'Pelecaniformes', family: 'Ardeidae' },
+    ixobrychus:   { order: 'Pelecaniformes', family: 'Ardeidae' },
+    nycticorax:   { order: 'Pelecaniformes', family: 'Ardeidae' },
+    ardeola:      { order: 'Pelecaniformes', family: 'Ardeidae' },
+    bubulcus:     { order: 'Pelecaniformes', family: 'Ardeidae' },
+    egretta:      { order: 'Pelecaniformes', family: 'Ardeidae' },
+    ardea:        { order: 'Pelecaniformes', family: 'Ardeidae' },
+    threskiornis: { order: 'Pelecaniformes', family: 'Threskiornithidae' },
+    plegadis:     { order: 'Pelecaniformes', family: 'Threskiornithidae' },
+    platalea:     { order: 'Pelecaniformes', family: 'Threskiornithidae' },
+    geronticus:   { order: 'Pelecaniformes', family: 'Threskiornithidae' },
+    ciconia:      { order: 'Ciconiiformes', family: 'Ciconiidae' },
+    morus:        { order: 'Suliformes', family: 'Sulidae' },
+    sula:         { order: 'Suliformes', family: 'Sulidae' },
+    phalacrocorax:{ order: 'Suliformes', family: 'Phalacrocoracidae' },
+    microcarbo:   { order: 'Suliformes', family: 'Phalacrocoracidae' },
+    gulosus:      { order: 'Suliformes', family: 'Phalacrocoracidae' },
+
+    // Gruiformes & Otidiformes
+    grus:            { order: 'Gruiformes', family: 'Gruidae' },
+    rallus:          { order: 'Gruiformes', family: 'Rallidae' },
+    porzana:         { order: 'Gruiformes', family: 'Rallidae' },
+    zapornia:        { order: 'Gruiformes', family: 'Rallidae' },
+    crex:            { order: 'Gruiformes', family: 'Rallidae' },
+    gallinula:       { order: 'Gruiformes', family: 'Rallidae' },
+    paragallinula:   { order: 'Gruiformes', family: 'Rallidae' },
+    fulica:          { order: 'Gruiformes', family: 'Rallidae' },
+    porphyrio:       { order: 'Gruiformes', family: 'Rallidae' },
+    aenigmatolimnas: { order: 'Gruiformes', family: 'Rallidae' },
+    tetrax:          { order: 'Otidiformes', family: 'Otididae' },
+    otis:            { order: 'Otidiformes', family: 'Otididae' },
+    chlamydotis:     { order: 'Otidiformes', family: 'Otididae' },
+
+    // Charadriiformes
+    turnix:          { order: 'Charadriiformes', family: 'Turnicidae' },
+    burhinus:        { order: 'Charadriiformes', family: 'Burhinidae' },
+    haematopus:      { order: 'Charadriiformes', family: 'Haematopodidae' },
+    himantopus:      { order: 'Charadriiformes', family: 'Recurvirostridae' },
+    recurvirostra:   { order: 'Charadriiformes', family: 'Recurvirostridae' },
+    vanellus:        { order: 'Charadriiformes', family: 'Charadriidae' },
+    pluvialis:       { order: 'Charadriiformes', family: 'Charadriidae' },
+    charadrius:      { order: 'Charadriiformes', family: 'Charadriidae' },
+    anarhynchus:     { order: 'Charadriiformes', family: 'Charadriidae' },
+    gallinago:       { order: 'Charadriiformes', family: 'Scolopacidae' },
+    lymnocryptes:    { order: 'Charadriiformes', family: 'Scolopacidae' },
+    scolopax:        { order: 'Charadriiformes', family: 'Scolopacidae' },
+    limosa:          { order: 'Charadriiformes', family: 'Scolopacidae' },
+    limnodromus:     { order: 'Charadriiformes', family: 'Scolopacidae' },
+    numenius:        { order: 'Charadriiformes', family: 'Scolopacidae' },
+    bartramia:       { order: 'Charadriiformes', family: 'Scolopacidae' },
+    tringa:          { order: 'Charadriiformes', family: 'Scolopacidae' },
+    xenus:           { order: 'Charadriiformes', family: 'Scolopacidae' },
+    actitis:         { order: 'Charadriiformes', family: 'Scolopacidae' },
+    arenaria:        { order: 'Charadriiformes', family: 'Scolopacidae' },
+    calidris:        { order: 'Charadriiformes', family: 'Scolopacidae' },
+    phalaropus:      { order: 'Charadriiformes', family: 'Scolopacidae' },
+    glareola:        { order: 'Charadriiformes', family: 'Glareolidae' },
+    cursorius:       { order: 'Charadriiformes', family: 'Glareolidae' },
+    stercorarius:    { order: 'Charadriiformes', family: 'Stercorariidae' },
+    alca:            { order: 'Charadriiformes', family: 'Alcidae' },
+    fratercula:      { order: 'Charadriiformes', family: 'Alcidae' },
+    alle:            { order: 'Charadriiformes', family: 'Alcidae' },
+    uria:            { order: 'Charadriiformes', family: 'Alcidae' },
+    chroicocephalus: { order: 'Charadriiformes', family: 'Laridae' },
+    hydrocoloeus:    { order: 'Charadriiformes', family: 'Laridae' },
+    ichthyaetus:     { order: 'Charadriiformes', family: 'Laridae' },
+    leucophaeus:     { order: 'Charadriiformes', family: 'Laridae' },
+    larus:           { order: 'Charadriiformes', family: 'Laridae' },
+    xema:            { order: 'Charadriiformes', family: 'Laridae' },
+    rissa:           { order: 'Charadriiformes', family: 'Laridae' },
+    rhodostethia:    { order: 'Charadriiformes', family: 'Laridae' },
+    pagophila:       { order: 'Charadriiformes', family: 'Laridae' },
+    sterna:          { order: 'Charadriiformes', family: 'Laridae' },
+    sternula:        { order: 'Charadriiformes', family: 'Laridae' },
+    gelochelidon:    { order: 'Charadriiformes', family: 'Laridae' },
+    hydroprogne:     { order: 'Charadriiformes', family: 'Laridae' },
+    thalasseus:      { order: 'Charadriiformes', family: 'Laridae' },
+    onychoprion:     { order: 'Charadriiformes', family: 'Laridae' },
+    chlidonias:      { order: 'Charadriiformes', family: 'Laridae' },
+
+    // Accipitriformes, Falconiformes, Strigiformes
+    pandion:    { order: 'Accipitriformes', family: 'Pandionidae' },
+    elanus:     { order: 'Accipitriformes', family: 'Accipitridae' },
+    pernis:     { order: 'Accipitriformes', family: 'Accipitridae' },
+    gypaetus:   { order: 'Accipitriformes', family: 'Accipitridae' },
+    neophron:   { order: 'Accipitriformes', family: 'Accipitridae' },
+    gyps:       { order: 'Accipitriformes', family: 'Accipitridae' },
+    aegypius:   { order: 'Accipitriformes', family: 'Accipitridae' },
+    circaetus:  { order: 'Accipitriformes', family: 'Accipitridae' },
+    clanga:     { order: 'Accipitriformes', family: 'Accipitridae' },
+    aquila:     { order: 'Accipitriformes', family: 'Accipitridae' },
+    hieraaetus: { order: 'Accipitriformes', family: 'Accipitridae' },
+    haliaeetus: { order: 'Accipitriformes', family: 'Accipitridae' },
+    milvus:     { order: 'Accipitriformes', family: 'Accipitridae' },
+    circus:     { order: 'Accipitriformes', family: 'Accipitridae' },
+    accipiter:  { order: 'Accipitriformes', family: 'Accipitridae' },
+    tachyspiza: { order: 'Accipitriformes', family: 'Accipitridae' },
+    buteo:      { order: 'Accipitriformes', family: 'Accipitridae' },
+    falco:      { order: 'Falconiformes',   family: 'Falconidae' },
+    tyto:       { order: 'Strigiformes',    family: 'Tytonidae' },
+    otus:       { order: 'Strigiformes',    family: 'Strigidae' },
+    athene:     { order: 'Strigiformes',    family: 'Strigidae' },
+    strix:      { order: 'Strigiformes',    family: 'Strigidae' },
+    aegolius:   { order: 'Strigiformes',    family: 'Strigidae' },
+    glaucidium: { order: 'Strigiformes',    family: 'Strigidae' },
+    asio:       { order: 'Strigiformes',    family: 'Strigidae' },
+    bubo:       { order: 'Strigiformes',    family: 'Strigidae' },
+
+    // Columbiformes, Pterocliformes, Cuculiformes, Caprimulgiformes, Apodiformes
+    columba:     { order: 'Columbiformes',    family: 'Columbidae' },
+    streptopelia:{ order: 'Columbiformes',    family: 'Columbidae' },
+    spilopelia:  { order: 'Columbiformes',    family: 'Columbidae' },
+    syrrhaptes:  { order: 'Pterocliformes',   family: 'Pteroclidae' },
+    pterocles:   { order: 'Pterocliformes',   family: 'Pteroclidae' },
+    cuculus:     { order: 'Cuculiformes',     family: 'Cuculidae' },
+    clamator:    { order: 'Cuculiformes',     family: 'Cuculidae' },
+    coccyzus:    { order: 'Cuculiformes',     family: 'Cuculidae' },
+    caprimulgus: { order: 'Caprimulgiformes', family: 'Caprimulgidae' },
+    apus:        { order: 'Apodiformes',      family: 'Apodidae' },
+    tachymarptis:{ order: 'Apodiformes',      family: 'Apodidae' },
+
+    // Coraciiformes, Bucerotiformes, Piciformes, Psittaciformes
+    upupa:       { order: 'Bucerotiformes', family: 'Upupidae' },
+    alcedo:      { order: 'Coraciiformes',  family: 'Alcedinidae' },
+    ceryle:      { order: 'Coraciiformes',  family: 'Alcedinidae' },
+    merops:      { order: 'Coraciiformes',  family: 'Meropidae' },
+    coracias:    { order: 'Coraciiformes',  family: 'Coraciidae' },
+    jynx:        { order: 'Piciformes',     family: 'Picidae' },
+    picus:       { order: 'Piciformes',     family: 'Picidae' },
+    dryocopus:   { order: 'Piciformes',     family: 'Picidae' },
+    dendrocopos: { order: 'Piciformes',     family: 'Picidae' },
+    dryobates:   { order: 'Piciformes',     family: 'Picidae' },
+    dendrocoptes:{ order: 'Piciformes',     family: 'Picidae' },
+    picoides:    { order: 'Piciformes',     family: 'Picidae' },
+    psittacula:  { order: 'Psittaciformes', family: 'Psittaculidae' },
+    myiopsitta:  { order: 'Psittaciformes', family: 'Psittacidae' },
+    amazona:     { order: 'Psittaciformes', family: 'Psittacidae' },
+
+    // Passeriformes (tutte le famiglie scientifiche reali)
+    alauda: alaudaFamily('Alaudidae'), galerida: alaudaFamily('Alaudidae'), lullula: alaudaFamily('Alaudidae'),
+    calandrella: alaudaFamily('Alaudidae'), melanocorypha: alaudaFamily('Alaudidae'), alaudala: alaudaFamily('Alaudidae'),
+    ammomanes: alaudaFamily('Alaudidae'), eremophila: alaudaFamily('Alaudidae'), alaemon: alaudaFamily('Alaudidae'),
+    chersophilus: alaudaFamily('Alaudidae'),
+    riparia: passFam('Hirundinidae'), ptyonoprogne: passFam('Hirundinidae'), hirundo: passFam('Hirundinidae'),
+    cecropis: passFam('Hirundinidae'), delichon: passFam('Hirundinidae'),
+    anthus: passFam('Motacillidae'), motacilla: passFam('Motacillidae'),
+    cinclus: passFam('Cinclidae'),
+    troglodytes: passFam('Troglodytidae'),
+    prunella: passFam('Prunellidae'),
+    turdus: passFam('Turdidae'), zoothera: passFam('Turdidae'), catharus: passFam('Turdidae'), geokichla: passFam('Turdidae'),
+    erithacus: passFam('Muscicapidae'), luscinia: passFam('Muscicapidae'), phoenicurus: passFam('Muscicapidae'),
+    monticola: passFam('Muscicapidae'), saxicola: passFam('Muscicapidae'), oenanthe: passFam('Muscicapidae'),
+    muscicapa: passFam('Muscicapidae'), ficedula: passFam('Muscicapidae'), cercotrichas: passFam('Muscicapidae'),
+    tarsiger: passFam('Muscicapidae'), calliope: passFam('Muscicapidae'),
+    cettia: passFam('Cettiidae'),
+    cisticola: passFam('Cisticolidae'),
+    locustella: passFam('Locustellidae'),
+    acrocephalus: passFam('Acrocephalidae'), hippolais: passFam('Acrocephalidae'), iduna: passFam('Acrocephalidae'),
+    sylvia: passFam('Sylviidae'), curruca: passFam('Sylviidae'),
+    phylloscopus: passFam('Phylloscopidae'),
+    regulus: passFam('Regulidae'),
+    panurus: passFam('Panuridae'),
+    aegithalos: passFam('Aegithalidae'),
+    periparus: passFam('Paridae'), lophophanes: passFam('Paridae'), poecile: passFam('Paridae'),
+    cyanistes: passFam('Paridae'), parus: passFam('Paridae'),
+    remiz: passFam('Remizidae'),
+    leiothrix: passFam('Leiothrichidae'),
+    suthora: passFam('Paradoxornithidae'),
+    sitta: passFam('Sittidae'),
+    tichodroma: passFam('Tichodromidae'),
+    certhia: passFam('Certhiidae'),
+    oriolus: passFam('Oriolidae'),
+    lanius: passFam('Laniidae'),
+    garrulus: passFam('Corvidae'), pica: passFam('Corvidae'), nucifraga: passFam('Corvidae'),
+    pyrrhocorax: passFam('Corvidae'), coloeus: passFam('Corvidae'), corvus: passFam('Corvidae'),
+    sturnus: passFam('Sturnidae'), pastor: passFam('Sturnidae'), acridotheres: passFam('Sturnidae'),
+    passer: passFam('Passeridae'), petronia: passFam('Passeridae'), montifringilla: passFam('Passeridae'),
+    euodice: passFam('Estrildidae'), amandava: passFam('Estrildidae'),
+    fringilla: passFam('Fringillidae'), chloris: passFam('Fringillidae'), spinus: passFam('Fringillidae'),
+    carduelis: passFam('Fringillidae'), linaria: passFam('Fringillidae'), acanthis: passFam('Fringillidae'),
+    loxia: passFam('Fringillidae'), serinus: passFam('Fringillidae'), pyrrhula: passFam('Fringillidae'),
+    coccothraustes: passFam('Fringillidae'), carpodacus: passFam('Fringillidae'), bucanetes: passFam('Fringillidae'),
+    pinicola: passFam('Fringillidae'),
+    emberiza: passFam('Emberizidae'),
+    plectrophenax: passFam('Calcariidae'), calcarius: passFam('Calcariidae'),
+    bombycilla: passFam('Bombycillidae'),
+    vireo: passFam('Vireonidae'),
+    dolichonyx: passFam('Icteridae')
   };
 
-  function getOrderOf(sp) {
-    if (!sp) return 'Passeriformes';
-    const ord = String(sp.order || sp.ordine || '').trim();
-    if (ORDER_LABELS[ord]) return ord;
-    const fam = String(sp.fam || sp.family || sp.famiglia || '').toLowerCase().trim();
-    if (FAM_TO_ORDER[fam]) return FAM_TO_ORDER[fam];
+  function alaudaFamily(f) { return { order: 'Passeriformes', family: f }; }
+  function passFam(f) { return { order: 'Passeriformes', family: f }; }
 
-    const sci = String(sp.sci || '').toLowerCase();
-    if (/^(anas|mareca|spatula|aythya|anser|branta|cygnus|tadorna|mergus|bucephala|netta|oxyura)/.test(sci)) return 'Anseriformes';
-    if (/^(phasianus|perdix|alectoris|coturnix|lagopus|lyrurus|tetrao|tetrastes)/.test(sci)) return 'Galliformes';
-    if (/^(ardea|botaurus|ixobrychus|nycticorax|egretta|bubulcus|ardeola|plegadis|platalea)/.test(sci)) return 'Pelecaniformes';
-    if (/^(phalacrocorax|microcarbo|morus)/.test(sci)) return 'Suliformes';
-    if (/^(ciconia)/.test(sci)) return 'Ciconiiformes';
-    if (/^(podiceps|tachybaptus)/.test(sci)) return 'Podicipediformes';
-    if (/^(phoenicopterus)/.test(sci)) return 'Phoenicopteriformes';
-    if (/^(columba|streptopelia)/.test(sci)) return 'Columbiformes';
-    if (/^(cuculus|clamator)/.test(sci)) return 'Cuculiformes';
-    if (/^(apus|tachymarptis)/.test(sci)) return 'Apodiformes';
-    if (/^(caprimulgus)/.test(sci)) return 'Caprimulgiformes';
-    if (/^(gallinula|fulica|rallus|porzana|zapornia|crex|grus)/.test(sci)) return 'Gruiformes';
-    if (/^(larus|chroicocephalus|ichthyaetus|sterna|thalasseus|chlidonias|vanellus|charadrius|tringa|actitis|calidris|gallinago|scolopax|numenius|limosa|himantopus|recurvirostra|haematopus|burhinus|glareola)/.test(sci)) return 'Charadriiformes';
-    if (/^(gavia)/.test(sci)) return 'Gaviiformes';
-    if (/^(calonectris|puffinus|hydrobates)/.test(sci)) return 'Procellariiformes';
-    if (/^(buteo|accipiter|astur|aquila|clanga|circus|milvus|pernis|circaetus|gyps|gypaetus|neophron|pandion|haliaeetus|hieraaetus)/.test(sci)) return 'Accipitriformes';
-    if (/^(falco)/.test(sci)) return 'Falconiformes';
-    if (/^(strix|asio|athene|otus|bubo|glaucidium|aegolius|tyto)/.test(sci)) return 'Strigiformes';
-    if (/^(upupa)/.test(sci)) return 'Bucerotiformes';
-    if (/^(alcedo|merops|coracias)/.test(sci)) return 'Coraciiformes';
-    if (/^(picus|dendrocopos|dryobates|dryocopus|leiopicus|jynx)/.test(sci)) return 'Piciformes';
-    if (/^(psittacula|myiopsitta)/.test(sci)) return 'Psittaciformes';
-    return 'Passeriformes';
+  // Età corona/divergenza scientifica per Famiglia/Sottofamiglia (MYA — Oliveros 2019, Stiller 2024, TimeTree)
+  const FAMILY_MYA = {
+    'Cigni e Oche (Anserinae)': 22,
+    'Volpoche e Casarche (Tadorninae)': 24,
+    'Anatre di superficie (Anatini)': 18,
+    'Anatre tuffatrici (Aythyini)': 18,
+    'Smerghi ed Edredoni (Mergini)': 21,
+    'Gobbi (Oxyurini)': 30,
+    Anatidae: 34,
+    Phasianidae: 35, Odontophoridae: 42,
+    Phoenicopteridae: 17, Podicipedidae: 23, Gaviidae: 24,
+    Diomedeidae: 32, Procellariidae: 29, Hydrobatidae: 30, Oceanitidae: 38,
+    Pelecanidae: 30, Ardeidae: 32, Threskiornithidae: 34, Ciconiidae: 28,
+    Sulidae: 26, Phalacrocoracidae: 26,
+    Gruidae: 29, Rallidae: 36, Otididae: 25,
+    Turnicidae: 48, Burhinidae: 40, Haematopodidae: 28, Recurvirostridae: 27,
+    Charadriidae: 32, Scolopacidae: 35, Glareolidae: 31,
+    Stercorariidae: 21, Alcidae: 28, Laridae: 25,
+    Pandionidae: 38, Accipitridae: 35, Falconidae: 26,
+    Tytonidae: 42, Strigidae: 30,
+    Columbidae: 28, Pteroclidae: 22, Cuculidae: 38,
+    Caprimulgidae: 35, Apodidae: 30,
+    Upupidae: 54, Alcedinidae: 26, Meropidae: 24, Coraciidae: 26,
+    Picidae: 28, Psittaculidae: 32, Psittacidae: 34,
+    // Passeriformes (Oliveros et al. 2019 PNAS)
+    Alaudidae: 24, Hirundinidae: 25, Motacillidae: 18, Cinclidae: 21,
+    Troglodytidae: 22, Prunellidae: 19, Turdidae: 20, Muscicapidae: 23,
+    Cettiidae: 22, Cisticolidae: 23, Locustellidae: 19, Acrocephalidae: 17,
+    Sylviidae: 19, Phylloscopidae: 18, Regulidae: 24, Panuridae: 22,
+    Aegithalidae: 20, Paridae: 19, Remizidae: 19, Leiothrichidae: 18,
+    Paradoxornithidae: 16, Sittidae: 21, Tichodromidae: 21, Certhiidae: 18,
+    Oriolidae: 21, Laniidae: 16, Corvidae: 22, Sturnidae: 20,
+    Passeridae: 18, Estrildidae: 16, Fringillidae: 19, Emberizidae: 14,
+    Calcariidae: 14, Bombycillidae: 22, Vireonidae: 23, Icteridae: 12
+  };
+
+  // Stime curate di divergenza dai parenti più stretti (MYA, TimeTree / studi filogenomici)
+  const SPECIES_SPLIT_MYA = {
+    'passer italiae': { mya: 0.5, note: 'Complesso Passer (Pleistocene)' },
+    'passer domesticus': { mya: 0.5, note: 'Speciazione recente con P. italiae' },
+    'passer hispaniolensis': { mya: 1.5, note: 'Specie sorelle del genere Passer' },
+    'corvus cornix': { mya: 0.5, note: 'Divergenza pleistocenica da C. corone' },
+    'corvus corone': { mya: 0.5, note: 'Divergenza pleistocenica da C. cornix' },
+    'larus michahellis': { mya: 1.0, note: 'Complesso dei gabbiani reali (Plio-Pleistocene)' },
+    'larus cachinnans': { mya: 1.0, note: 'Complesso dei gabbiani reali' },
+    'larus argentatus': { mya: 1.5, note: 'Complesso dei gabbiani reali' },
+    'sturnus vulgaris': { mya: 1.5, note: 'Specie sorelle Sturnus (Pleistocene)' },
+    'sturnus unicolor': { mya: 1.5, note: 'Specie sorelle Sturnus (Pleistocene)' },
+    'loxia curvirostra': { mya: 1.0, note: 'Radiazione recente dei crocieri' },
+    'loxia pytyopsittacus': { mya: 1.0, note: 'Radiazione recente dei crocieri' },
+    'phylloscopus collybita': { mya: 2.0, note: 'Separato da P. ibericus nel Pliocene-Pleistocene' },
+    'phylloscopus ibericus': { mya: 2.0, note: 'Separato da P. collybita nel Pliocene-Pleistocene' },
+    'luscinia megarhynchos': { mya: 2.2, note: 'Specie sorella di L. luscinia' },
+    'luscinia luscinia': { mya: 2.2, note: 'Specie sorella di L. megarhynchos' },
+    'carduelis citrinella': { mya: 2.5, note: 'Separato da C. corsicana' },
+    'carduelis corsicana': { mya: 2.5, note: 'Separato da C. citrinella' },
+    'apus apus': { mya: 3.0, note: 'Specie sorella di A. pallidus' },
+    'apus pallidus': { mya: 3.0, note: 'Specie sorella di A. apus' },
+    'falco peregrinus': { mya: 3.0, note: 'Complesso Hierofalco/Peregrinus' },
+    'falco biarmicus': { mya: 2.5, note: 'Gruppo dei falchi sacri/lanari' },
+    'falco tinnunculus': { mya: 6.0, note: 'Separato dai gheppi affini (F. naumanni)' },
+    'anas platyrhynchos': { mya: 4.5, note: 'Radiazione del genere Anas (Pliocene)' },
+    'anas acuta': { mya: 5.0, note: 'Radiazione del genere Anas' },
+    'anas crecca': { mya: 5.5, note: 'Radiazione del genere Anas' },
+    'mareca penelope': { mya: 5.0, note: 'Separato da M. americana / M. strepera' },
+    'mareca strepera': { mya: 6.5, note: 'Genere Mareca (Miocene sup./Pliocene)' },
+    'spatula querquedula': { mya: 6.0, note: 'Genere Spatula' },
+    'spatula clypeata': { mya: 6.0, note: 'Genere Spatula' },
+    'anser anser': { mya: 3.5, note: 'Radiazione delle oche grigie (Anser)' },
+    'cygnus olor': { mya: 7.0, note: 'Separazione basale nel genere Cygnus' },
+    'cygnus cygnus': { mya: 3.5, note: 'Specie sorella di C. columbianus' },
+    'aythya ferina': { mya: 4.5, note: 'Radiazione del genere Aythya' },
+    'aythya fuligula': { mya: 4.5, note: 'Radiazione del genere Aythya' },
+    'phoenicurus ochruros': { mya: 5.0, note: 'Separato da P. phoenicurus' },
+    'phoenicurus phoenicurus': { mya: 5.0, note: 'Separato da P. ochruros' },
+    'poecile palustris': { mya: 4.5, note: 'Specie sorelle Poecile' },
+    'poecile montanus': { mya: 4.5, note: 'Specie sorelle Poecile' },
+    'picus viridis': { mya: 5.5, note: 'Separato da P. canus' },
+    'picus canus': { mya: 5.5, note: 'Separato da P. viridis' },
+    'turdus merula': { mya: 5.0, note: 'Radiazione mio-pliocenica di Turdus' },
+    'regulus regulus': { mya: 7.0, note: 'Separato da R. ignicapilla' },
+    'regulus ignicapilla': { mya: 7.0, note: 'Separato da R. regulus' },
+    'certhia familiaris': { mya: 7.5, note: 'Separato da C. brachydactyla' },
+    'certhia brachydactyla': { mya: 7.5, note: 'Separato da C. familiaris' },
+    'fringilla coelebs': { mya: 7.5, note: 'Separato da F. montifringilla' },
+    'ardea cinerea': { mya: 9.0, note: 'Separato da A. purpurea / A. alba' },
+    'columba livia': { mya: 7.0, note: 'Separato da C. oenas / C. palumbus' },
+    'streptopelia decaocto': { mya: 9.0, note: 'Separato da S. turtur' }
+  };
+
+  function getGenusOf(sp) {
+    return String(sp?.sci || '').trim().split(/\s+/)[0] || 'Genere';
+  }
+
+  function getTaxonInfo(sp) {
+    const genusKey = getGenusOf(sp).toLowerCase();
+    if (GENUS_TAXONOMY[genusKey]) return GENUS_TAXONOMY[genusKey];
+    const ordRaw = String(sp?.order || sp?.ordine || '').trim();
+    const order = ORDER_LABELS[ordRaw] ? ordRaw : 'Passeriformes';
+    const fam = String(sp?.fam || sp?.family || sp?.famiglia || order).trim();
+    return { order, family: fam };
+  }
+
+  function getOrderOf(sp) {
+    return getTaxonInfo(sp).order;
   }
 
   function getFamilyOf(sp) {
-    return String(sp.fam || sp.family || sp.famiglia || getOrderOf(sp)).trim();
-  }
-
-  function getGenusOf(sp) {
-    return String(sp.sci || '').trim().split(/\s+/)[0] || 'Genere';
+    return getTaxonInfo(sp).family;
   }
 
   function getSpeciesDexNum(sp, idx) {
@@ -213,6 +527,52 @@
       return all.filter((sp, i) => getSpeciesDexNum(sp, i) <= 337);
     }
     return all.slice(0, 584);
+  }
+
+  function getClosestEvolutionProfile(sp) {
+    const pool = getPool();
+    const ordKey = getOrderOf(sp);
+    const famKey = getFamilyOf(sp);
+    const genus = getGenusOf(sp);
+    const sciNorm = normSci(sp.sci);
+
+    const orderMya = ORDER_MYA[ordKey] || 57;
+    const famMya = Math.min(orderMya - 2, FAMILY_MYA[famKey] || Math.round(orderMya * 0.5));
+
+    // Parenti congeneri reali nel catalogo italiano
+    const sameGenus = pool.filter(p => getGenusOf(p).toLowerCase() === genus.toLowerCase() && normSci(p.sci) !== sciNorm);
+    const sameFamily = pool.filter(p => getFamilyOf(p) === famKey && normSci(p.sci) !== sciNorm);
+
+    const curated = SPECIES_SPLIT_MYA[sciNorm];
+    let speciesMya;
+    let speciesNote;
+
+    if (curated) {
+      speciesMya = curated.mya;
+      speciesNote = curated.note;
+    } else if (sameGenus.length > 0) {
+      speciesMya = Math.max(2, Math.min(8, Math.round(famMya * 0.25)));
+      speciesNote = `Divergenza stimata tra specie del genere ${genus}`;
+    } else if (sameFamily.length > 0) {
+      speciesMya = Math.max(5, Math.round(famMya * 0.65));
+      speciesNote = `Unica specie del genere ${genus} in Italia (split da generi affini in ${famKey})`;
+    } else {
+      speciesMya = famMya;
+      speciesNote = `Unico rappresentante di ${famKey} in Italia`;
+    }
+
+    const relatives = (sameGenus.length ? sameGenus : sameFamily).slice(0, 3);
+    return { ordKey, famKey, genus, orderMya, famMya, speciesMya, speciesNote, relatives };
+  }
+
+  function getOptimalCladePath(sp, scope = 'nazionale') {
+    const pool = filterPoolByScope(scope);
+    const ordKey = getOrderOf(sp);
+    const famKey = getFamilyOf(sp);
+    const ordPool = pool.filter(p => getOrderOf(p) === ordKey);
+    const fams = new Set(ordPool.map(getFamilyOf));
+    if (fams.size <= 1) return [ordKey];
+    return [ordKey, famKey];
   }
 
   function buildSubtree(pool, seenSet, path) {
@@ -251,19 +611,36 @@
           total: kids.reduce((a, k) => a + k.total, 0)
         };
       }
-      return { tree: prune(AVIAN_CLADOGRAM), maxMya: 86, level: 'order' };
+      return { tree: prune(AVIAN_CLADOGRAM), maxMya: 88, level: 'order' };
     }
 
     let subPool = pool.filter(sp => getOrderOf(sp) === path[0]);
     let groupFn = getFamilyOf;
     let level = 'family';
-    let maxMya = 45;
+    let maxMya = ORDER_MYA[path[0]] || 55;
 
-    if (path.length === 2) {
-      subPool = subPool.filter(sp => getFamilyOf(sp) === path[1]);
-      groupFn = getGenusOf;
-      level = 'genus';
-      maxMya = 25;
+    if (path.length === 1) {
+      // Se l'ordine ha una sola famiglia, salta direttamente ai generi (evita un ramo singolo vuoto)
+      const fams = new Set(subPool.map(getFamilyOf));
+      if (fams.size === 1) {
+        groupFn = getGenusOf;
+        level = 'genus';
+        maxMya = FAMILY_MYA[Array.from(fams)[0]] || 28;
+      }
+    } else if (path.length === 2) {
+      const fams = new Set(subPool.map(getFamilyOf));
+      if (fams.size === 1) {
+        // path[1] è un genere (perché la famiglia singola è stata saltata)
+        subPool = subPool.filter(sp => getGenusOf(sp) === path[1]);
+        groupFn = (sp) => sp.it || sp.sci;
+        level = 'species';
+        maxMya = 12;
+      } else {
+        subPool = subPool.filter(sp => getFamilyOf(sp) === path[1]);
+        groupFn = getGenusOf;
+        level = 'genus';
+        maxMya = FAMILY_MYA[path[1]] || 25;
+      }
     } else if (path.length >= 3) {
       subPool = subPool.filter(sp => getFamilyOf(sp) === path[1] && getGenusOf(sp) === path[2]);
       groupFn = (sp) => sp.it || sp.sci;
@@ -278,17 +655,30 @@
       groups.get(k).push(sp);
     });
 
+    // Se al livello generi tutte le specie sono 1 per genere o c'è un solo genere, mostra direttamente le specie
+    if (level === 'genus' && groups.size === 1 && subPool.length > 1) {
+      groups.clear();
+      subPool.forEach(sp => {
+        const k = sp.it || sp.sci;
+        groups.set(k, [sp]);
+      });
+      level = 'species';
+      maxMya = 12;
+    }
+
     const leaves = Array.from(groups.entries()).map(([k, list]) => {
       const seenList = list.filter(s => seenSet.has(normSci(s.sci)));
+      const isSingleSpeciesGenus = level === 'genus' && list.length === 1;
+      const displayLabel = isSingleSpeciesGenus ? `${k} (${list[0].it})` : k;
       return {
         id: k,
-        label: k,
+        label: displayLabel,
         mya: 0,
         total: list.length,
         seen: seenList.length,
         rep: seenList[0] || list[0],
-        drillKey: level === 'species' ? null : k,
-        species: level === 'species' ? list[0] : null,
+        drillKey: (level === 'species' || isSingleSpeciesGenus) ? null : k,
+        species: (level === 'species' || isSingleSpeciesGenus) ? list[0] : null,
         speciesList: list
       };
     });
@@ -298,7 +688,7 @@
       if (arr.length === 2) {
         return {
           id: arr[0].id + '_' + arr[1].id,
-          mya: Math.max(2, Math.round(depthMya)),
+          mya: Math.max(1, Math.round(depthMya)),
           children: arr,
           seen: arr[0].seen + arr[1].seen,
           total: arr[0].total + arr[1].total
@@ -309,7 +699,7 @@
       const right = clusterLeaves(arr.slice(mid), depthMya * 0.72);
       return {
         id: 'node_' + arr.length,
-        mya: Math.max(3, Math.round(depthMya)),
+        mya: Math.max(2, Math.round(depthMya)),
         children: [left, right].filter(Boolean),
         seen: (left?.seen || 0) + (right?.seen || 0),
         total: (left?.total || 0) + (right?.total || 0)
@@ -466,7 +856,7 @@
       svg += `<text x="${cx - r}" y="${cy + 14}" text-anchor="middle" font-size="8.5" fill="currentColor" opacity="0.5" font-family="monospace">${m}</text>`;
       if (m > 0) svg += `<text x="${cx + r}" y="${cy + 14}" text-anchor="middle" font-size="8.5" fill="currentColor" opacity="0.5" font-family="monospace">${m}</text>`;
     });
-    svg += `<text x="${cx}" y="${cy + 30}" text-anchor="middle" font-size="9" fill="currentColor" opacity="0.55" font-family="monospace" letter-spacing="1.2">MILIONI DI ANNI FA (STIME)</text>`;
+    svg += `<text x="${cx}" y="${cy + 30}" text-anchor="middle" font-size="9" fill="currentColor" opacity="0.55" font-family="monospace" letter-spacing="1.2">MILIONI DI ANNI FA (STIME TIMETREE / STILLER 2024)</text>`;
 
     (function drawBranches(n, parentMya) {
       const rNode = rForMya(n.mya);
@@ -557,38 +947,56 @@
     container.appendChild(foot);
   }
 
-  /* === SINGOLO RAMO CON ANTICHITA' (PER OGNI SCHEDA FULLSCREEN BIRDDEX) === */
+  /* === SINGOLO RAMO CON ANTICHITA' SPECIFICA (ORDINE + FAMIGLIA + PARENTI PIU' STRETTI) === */
   function renderSingleBranchCard(host, sp) {
-    const ordKey = getOrderOf(sp);
-    const ordLabel = ORDER_LABELS[ordKey] || ordKey;
-    const mya = ORDER_MYA[ordKey] || 55;
-    const xPos = (m) => 20 + ((86 - m) / 86) * 280;
-    const xOrd = xPos(mya);
+    const prof = getClosestEvolutionProfile(sp);
+    const ordLabel = ORDER_LABELS[prof.ordKey] || prof.ordKey;
+    const xPos = (m) => 20 + ((88 - Math.max(0, Math.min(88, m))) / 88) * 280;
     const xKpg = xPos(66);
+    const xOrd = xPos(prof.orderMya);
+    const xFam = Math.max(xOrd + 6, xPos(prof.famMya));
+    const xSp  = Math.max(xFam + 6, Math.min(290, xPos(prof.speciesMya)));
+
+    const fmtMya = (v) => v < 1 ? `~${v.toFixed(1)}` : `~${Math.round(v)}`;
+    const relNames = prof.relatives.map(r => `${r.it} (${r.sci})`).join(', ');
 
     host.innerHTML = `
       <div class="wb-phylo-head" style="margin-bottom:6px;">
-        <span style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.7;">Antichità del lignaggio · ~${mya} MYA</span>
+        <span style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.7;">
+          Separazione più recente · ${fmtMya(prof.speciesMya)} MYA
+        </span>
         <button type="button" class="wb-phylo-fs-btn" id="wbSheetOpenTreeBtn">⤢ Apri albero</button>
       </div>
-      <svg viewBox="0 0 320 64" width="100%" style="display:block;">
-        <line x1="20" y1="34" x2="300" y2="34" stroke="currentColor" stroke-opacity="0.2" stroke-width="2"/>
-        <line x1="${xKpg.toFixed(1)}" y1="14" x2="${xKpg.toFixed(1)}" y2="46" stroke="#dc2626" stroke-dasharray="3 3" stroke-width="1.2" opacity="0.7"/>
-        <text x="${xKpg.toFixed(1)}" y="11" text-anchor="middle" font-size="8" fill="#dc2626" font-family="monospace">66M (K-Pg)</text>
-        <path d="M 20 34 L ${xOrd.toFixed(1)} 34 Q ${(xOrd + 12).toFixed(1)} 22 ${(xOrd + 26).toFixed(1)} 22 L 300 22" fill="none" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round"/>
-        <circle cx="${xOrd.toFixed(1)}" cy="34" r="4.5" fill="#dc2626"/>
-        <circle cx="300" cy="22" r="4" fill="#16a34a"/>
-        <text x="20" y="56" font-size="8.5" fill="currentColor" opacity="0.55" font-family="monospace">86 MYA</text>
-        <text x="${xPos(40).toFixed(1)}" y="56" text-anchor="middle" font-size="8.5" fill="currentColor" opacity="0.55" font-family="monospace">40 MYA</text>
-        <text x="300" y="56" text-anchor="end" font-size="8.5" fill="currentColor" opacity="0.55" font-family="monospace">Oggi</text>
+      <svg viewBox="0 0 320 72" width="100%" style="display:block;">
+        <line x1="20" y1="42" x2="300" y2="42" stroke="currentColor" stroke-opacity="0.2" stroke-width="2"/>
+        <line x1="${xKpg.toFixed(1)}" y1="14" x2="${xKpg.toFixed(1)}" y2="54" stroke="#dc2626" stroke-dasharray="3 3" stroke-width="1.1" opacity="0.65"/>
+        <text x="${xKpg.toFixed(1)}" y="11" text-anchor="middle" font-size="7.5" fill="#dc2626" font-family="monospace">66M (K-Pg)</text>
+
+        <!-- Ramo ordine -> famiglia -> specie -->
+        <path d="M 20 42 L ${xOrd.toFixed(1)} 42 L ${xOrd.toFixed(1)} 30 L ${xFam.toFixed(1)} 30 L ${xFam.toFixed(1)} 20 L 300 20" fill="none" stroke="#dc2626" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle cx="${xOrd.toFixed(1)}" cy="42" r="3.5" fill="currentColor"/>
+        <circle cx="${xFam.toFixed(1)}" cy="30" r="3.5" fill="#f59e0b"/>
+        <circle cx="${xSp.toFixed(1)}" cy="20" r="4" fill="#dc2626"/>
+        <circle cx="300" cy="20" r="3.5" fill="#16a34a"/>
+
+        <text x="20" y="64" font-size="8" fill="currentColor" opacity="0.55" font-family="monospace">88 MYA</text>
+        <text x="${xPos(44).toFixed(1)}" y="64" text-anchor="middle" font-size="8" fill="currentColor" opacity="0.55" font-family="monospace">44 MYA</text>
+        <text x="300" y="64" text-anchor="end" font-size="8" fill="currentColor" opacity="0.55" font-family="monospace">Oggi</text>
       </svg>
-      <div class="wb-phylo-foot">Ordine <strong>${ordLabel}</strong> (${ordKey}) · Famiglia <strong>${getFamilyOf(sp)}</strong>: separato circa ${mya} milioni di anni fa.</div>
+      <div class="wb-phylo-foot" style="display:flex;flex-direction:column;gap:3px;">
+        <div><strong>Specie/Genere (${fmtMya(prof.speciesMya)} MYA):</strong> ${prof.speciesNote}.</div>
+        <div><strong>Famiglia/Gruppo (${fmtMya(prof.famMya)} MYA):</strong> ${prof.famKey} · <strong>Ordine (${fmtMya(prof.orderMya)} MYA):</strong> ${ordLabel}.</div>
+        ${relNames ? `<div><strong>Parenti più stretti in Italia:</strong> ${relNames}.</div>` : ''}
+      </div>
     `;
+
     const btn = host.querySelector('#wbSheetOpenTreeBtn');
     if (btn) {
+      const targetScope = sp.dexId && sp.dexId > 337 ? 'misteriosi' : 'nazionale';
+      const targetPath = getOptimalCladePath(sp, targetScope);
       btn.onclick = () => openPhyloFullscreen({
-        scope: 'nazionale',
-        path: [ordKey],
+        scope: targetScope,
+        path: targetPath,
         highlightSp: sp,
         showScopeSwitcher: false
       });
@@ -644,7 +1052,7 @@
     const sp = getPool().find(s => normSci(s.sci) === normSci(sciTxt)) || { sci: sciTxt, it: itTxt };
     renderPhyloWidget(host, {
       scope: 'nazionale',
-      path: [getOrderOf(sp)],
+      path: getOptimalCladePath(sp, 'nazionale'),
       highlightSp: sp,
       showScopeSwitcher: false
     });
@@ -681,4 +1089,6 @@
     const sp = e?.detail?.species;
     if (sp) injectBranchIntoDexSheet(sp);
   });
+
+  window.WB_PHYLO = { getOrderOf, getFamilyOf, getClosestEvolutionProfile };
 })();
