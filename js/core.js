@@ -2282,13 +2282,17 @@ async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
     candidates.push(cand);
   };
 
-  // 1) Xeno-Canto API v3 (se l'utente ha salvato la propria chiave gratuita -> rating q:A)
+  // 1) Xeno-Canto API v3 (specifiche ufficiali xeno-canto.org/explore/api: gen: + sp: + grp:birds + q:A)
   const xcKey = (localStorage.getItem(WB_STORAGE_KEYS.XC_KEY) || '').trim();
   if (xcKey) {
     for (const sciName of variants) {
+      const parts = sciName.trim().split(/\s+/);
+      if (parts.length < 2) continue;
+      const [gen, spEp] = parts;
       try {
-        const qStr = proOnly ? `${sciName} q:A` : sciName;
-        const xcUrl = `https://xeno-canto.org/api/3/recordings?query=${encodeURIComponent(qStr)}&key=${encodeURIComponent(xcKey)}&per_page=8`;
+        const baseTags = `gen:${gen} sp:${spEp} grp:birds`;
+        const qStr = proOnly ? `${baseTags} q:A` : baseTags;
+        const xcUrl = `https://xeno-canto.org/api/3/recordings?query=${encodeURIComponent(qStr)}&key=${encodeURIComponent(xcKey)}&page=1&per_page=50`;
         const res = await fetch(xcUrl);
         if (!res.ok) continue;
         const data = await res.json();
@@ -2299,11 +2303,13 @@ async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
           if (!/^https?:\/\//i.test(fileUrl)) return;
           const qRating = String(r.q || '').toUpperCase();
           const qBonus = qRating === 'A' ? 140 : (qRating === 'B' ? 105 : 60);
-          const bgPenalty = Array.isArray(r.also) && r.also.length > 0 ? Math.min(24, r.also.length * 6) : 0;
+          const bgList = Array.isArray(r.also) ? r.also.filter(Boolean) : [];
+          const bgPenalty = bgList.length > 0 ? Math.min(28, bgList.length * 8) : 12;
           const typeBonus = /song|call/i.test(r.type || '') ? 8 : 0;
+          const euBonus = /italy|france|spain|germany|switzerland|austria|united kingdom|netherlands|sweden|norway|poland|greece|hungary|portugal/i.test(r.cnt || '') ? 10 : 0;
           addCand({
             url: fileUrl,
-            score: qBonus + typeBonus - bgPenalty,
+            score: qBonus + typeBonus + euBonus - bgPenalty,
             isPro: qRating === 'A' || qRating === 'B',
             source: `Xeno-Canto ${qRating ? `[${qRating}] ` : ''}· ${r.rec || 'Pro'}`
           });
