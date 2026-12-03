@@ -50,9 +50,9 @@ class PhoneAudioRtspFeeder:
 
     SAMPLE_RATE = 48000
     BYTES_PER_SAMPLE = 2
-    TICK_SEC = 0.10
-    SLOT_BYTES = int(SAMPLE_RATE * BYTES_PER_SAMPLE * TICK_SEC)  # 9600 byte ogni 100 ms
-    MAX_QUEUE_BYTES = SAMPLE_RATE * BYTES_PER_SAMPLE * 3         # buffer max 3 secondi
+    TICK_SEC = 0.05
+    SLOT_BYTES = int(SAMPLE_RATE * BYTES_PER_SAMPLE * TICK_SEC)  # 4800 byte ogni 50 ms
+    MAX_QUEUE_BYTES = SAMPLE_RATE * BYTES_PER_SAMPLE * 2         # buffer max 2 secondi
 
     def __init__(self, rtsp_url: str, enabled: bool = True) -> None:
         self.rtsp_url = rtsp_url
@@ -83,12 +83,16 @@ class PhoneAudioRtspFeeder:
             self.ffmpeg_bin,
             "-hide_banner",
             "-loglevel", "error",
+            "-fflags", "+nobuffer",
+            "-flags", "+low_delay",
             "-f", "s16le",
             "-ar", str(self.SAMPLE_RATE),
             "-ac", "1",
             "-i", "pipe:0",
             "-c:a", "aac",
             "-b:a", "128k",
+            "-flush_packets", "1",
+            "-max_delay", "0",
             "-f", "rtsp",
             "-rtsp_transport", "tcp",
             self.rtsp_url,

@@ -650,6 +650,11 @@ function normalizeBirdNetUrl(raw) {
 
 function resolveBirdNetSpecies(item) {
   if (!item || typeof item !== 'object') return null;
+  const code = String(item.speciesCode || item.species_code || item.code || '').trim();
+  if (code && typeof getSpeciesByCode === 'function') {
+    const byCode = getSpeciesByCode(code);
+    if (byCode) return byCode;
+  }
   const sci = String(item.scientificName || item.scientific_name || (item.species && item.species.scientificName) || '').trim();
   if (sci && typeof findSpeciesBySci === 'function') {
     const bySci = findSpeciesBySci(sci);
@@ -663,8 +668,8 @@ function resolveBirdNetSpecies(item) {
 }
 
 function parseBirdNetTime(item) {
-  if (item && item.timestamp) {
-    const dt = new Date(item.timestamp);
+  if (item && (item.timestamp || item.endTime || item.beginTime)) {
+    const dt = new Date(item.timestamp || item.endTime || item.beginTime);
     if (!Number.isNaN(dt.getTime())) return dt;
   }
   if (item && item.date && item.time) {
@@ -675,12 +680,15 @@ function parseBirdNetTime(item) {
   return new Date();
 }
 
-function ingestBirdNetDetection(item) {
-  if (!item || (state.birdnetConnected && !state.isLive)) return false;
+function ingestBirdNetDetection(rawItem) {
+  const item = rawItem && rawItem.data && !rawItem.scientificName && !rawItem.speciesCode ? rawItem.data : rawItem;
+  if (!item || typeof item !== 'object' || (state.birdnetConnected && !state.isLive)) return false;
   const sci = item.scientificName || item.scientific_name || '';
+  const code = item.speciesCode || item.species_code || '';
+  if (!sci && !code && !item.commonName) return false;
   const dedupKey = item.id != null
     ? `id:${item.id}`
-    : `raw:${sci}|${item.date || ''}|${item.time || ''}|${item.confidence || ''}`;
+    : `raw:${code || sci}|${item.date || ''}|${item.time || ''}|${item.confidence || ''}`;
   if (seenBirdnetIds.has(dedupKey)) return false;
   seenBirdnetIds.add(dedupKey);
   if (seenBirdnetIds.size > 500) {
@@ -689,16 +697,26 @@ function ingestBirdNetDetection(item) {
   }
   const sp = resolveBirdNetSpecies(item);
   if (!sp) return false;
-  const dur = item.duration != null ? Math.max(3, Math.round(Number(item.duration))) : 3;
+  let dur = 3;
+  if (item.duration != null && Number.isFinite(Number(item.duration))) {
+    dur = Math.max(3, Math.round(Number(item.duration)));
+  } else if (item.beginTime && item.endTime) {
+    const diffSec = Math.round((new Date(item.endTime).getTime() - new Date(item.beginTime).getTime()) / 1000);
+    if (Number.isFinite(diffSec) && diffSec > 0) dur = Math.max(3, diffSec);
+  }
   addDetection(sp.code, dur, parseBirdNetTime(item), item.confidence);
   return true;
 }
 
-async function fetchRecentBirdNetDetections(baseUrl, limit = 5) {
+async function fetchRecentBirdNetDetections(baseUrl, limit = 8) {
   const res = await fetch(`${baseUrl}/api/v2/detections?limit=${limit}`, { cache: 'no-store' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const payload = await res.json();
-  const rows = Array.isArray(payload) ? payload : (Array.isArray(payload?.detections) ? payload.detections : []);
+  const rows = Array.isArray(payload)
+    ? payload
+    : (Array.isArray(payload?.data)
+        ? payload.data
+        : (Array.isArray(payload?.detections) ? payload.detections : []));
   rows.slice().reverse().forEach(ingestBirdNetDetection);
   return rows.length;
 }
@@ -714,33 +732,36 @@ function clearBirdNetHandles() {
   }
 }
 
-function startBirdNetPollFallback(url) {
-  if (birdnetPollTimer) return;
+function startBirdNetFastSync(url) {
+  if (birdnetPollTimer) {
+    clearInterval(birdnetPollTimer);
+    birdnetPollTimer = null;
+  }
   let failCount = 0;
   const tick = async () => {
     try {
-      await fetchRecentBirdNetDetections(url, 5);
+      await fetchRecentBirdNetDetections(url, 8);
       failCount = 0;
       if (!state.birdnetConnected) {
         state.birdnetConnected = true;
         state.birdnetConnecting = false;
         state.birdnetLastError = '';
-        syncBirdNetUI();
+        if (typeof syncBirdNetUI === 'function') syncBirdNetUI();
         updateLiveStatusUI();
       }
     } catch (err) {
       failCount++;
-      if (failCount >= 2) {
+      if (failCount >= 3) {
         state.birdnetConnected = false;
         state.birdnetConnecting = false;
         state.birdnetLastError = `BirdNET-Go non raggiungibile (${url})`;
-        syncBirdNetUI();
+        if (typeof syncBirdNetUI === 'function') syncBirdNetUI();
         updateLiveStatusUI();
       }
     }
   };
   tick();
-  birdnetPollTimer = setInterval(tick, 4000);
+  birdnetPollTimer = setInterval(tick, 1200);
 }
 
 function connectBirdNetGo(rawUrl, options = {}) {
@@ -762,10 +783,10 @@ function connectBirdNetGo(rawUrl, options = {}) {
   if (typeof syncBirdNetUI === 'function') syncBirdNetUI();
   updateLiveStatusUI();
 
-  if (typeof EventSource === 'undefined') {
-    startBirdNetPollFallback(url);
-    return;
-  }
+  // Polling rapido ogni 1.2s su /api/v2/detections (payload.data) garantisce sincronizzazione anche se SSE usa nomi evento custom
+  startBirdNetFastSync(url);
+
+  if (typeof EventSource === 'undefined') return;
 
   try {
     const es = new EventSource(`${url}/api/v2/detections/stream`);
@@ -776,32 +797,32 @@ function connectBirdNetGo(rawUrl, options = {}) {
       try {
         const parsed = JSON.parse(ev.data);
         if (Array.isArray(parsed)) parsed.forEach(ingestBirdNetDetection);
+        else if (parsed && Array.isArray(parsed.data)) parsed.data.slice().reverse().forEach(ingestBirdNetDetection);
         else ingestBirdNetDetection(parsed);
       } catch (_) {}
     };
 
     es.onopen = () => {
       if (birdnetEventSource !== es) return;
-      if (birdnetPollTimer) { clearInterval(birdnetPollTimer); birdnetPollTimer = null; }
       state.birdnetConnecting = false;
       state.birdnetConnected = true;
       state.birdnetLastError = '';
       if (typeof syncBirdNetUI === 'function') syncBirdNetUI();
       updateLiveStatusUI();
-      fetchRecentBirdNetDetections(url, 3).catch(() => {});
+      fetchRecentBirdNetDetections(url, 8).catch(() => {});
       if (!silent) showToast('Connesso a BirdNET-Go locale!');
     };
 
     es.onmessage = handleEvent;
-    es.addEventListener('detection', handleEvent);
+    ['detection', 'detections', 'detection_created', 'detection_updated', 'new_detection', 'new_detections'].forEach(evName => {
+      es.addEventListener(evName, handleEvent);
+    });
 
     es.onerror = () => {
       if (birdnetEventSource !== es) return;
-      startBirdNetPollFallback(url);
+      // Il timer fast-sync mantiene la connessione attiva e rileva eventuale disconnessione reale
     };
-  } catch (_) {
-    startBirdNetPollFallback(url);
-  }
+  } catch (_) {}
 }
 
 let phoneMicStream = null;
@@ -813,7 +834,7 @@ let phoneMicSamples = [];
 let phoneMicSampleCount = 0;
 let phoneMicSending = false;
 const PHONE_MIC_TARGET_RATE = 48000;
-const PHONE_MIC_CHUNK_SAMPLES = 24000; // 0.5s @ 48kHz
+const PHONE_MIC_CHUNK_SAMPLES = 9600; // 200ms @ 48kHz per latenza minima
 
 function resampleFloatToInt16(float32Buf, srcRate, dstRate) {
   if (!float32Buf || !float32Buf.length) return new Int16Array(0);
