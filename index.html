@@ -30,7 +30,7 @@
   <link rel="stylesheet" href="./css/nav.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/radio.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/radar.css?v=20261203-7" />
-  <link rel="stylesheet" href="./css/migrazioni.css?v=20261203-8" />
+  <link rel="stylesheet" href="./css/migrazioni.css?v=20261203-10" />
   <link rel="stylesheet" href="./css/map.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/squadra.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/medaglie.css?v=20261203-1" />
@@ -961,8 +961,19 @@
         <span id="wbMigPhaseTitle" class="wb-mig-phase-title">Corridoi Migratori</span>
         <span id="wbMigPhaseBadge" class="wb-mig-phase-badge">Stagione</span>
       </div>
-      <canvas id="wbMigMapCanvas" width="640" height="380" aria-label="Mappa animata rotte migratorie"></canvas>
+      <div class="wb-mig-map-stage">
+        <div id="wbMigLeafletMap" aria-label="Mappa interattiva rotte migratorie"></div>
+        <canvas id="wbMigMapCanvas" class="wb-mig-overlay-canvas" aria-hidden="true"></canvas>
+      </div>
       <div id="wbMigRoutesRow" class="wb-mig-routes-row"></div>
+    </div>
+
+    <div id="wbMigSelectedBanner" class="wb-mig-selected-banner hidden">
+      <div class="min-w-0">
+        <div id="wbMigSelTitle" class="wb-mig-sel-title">Rotta selezionata</div>
+        <div id="wbMigSelSub" class="wb-mig-sel-sub"></div>
+      </div>
+      <button id="wbMigSelClearBtn" type="button" class="wb-mig-pill">Mostra tutte ✕</button>
     </div>
 
     <div class="wb-mig-wave-card">
@@ -1326,7 +1337,7 @@
   <script src="./js/nav.js?v=20261203-8"></script>
   <script src="./js/radio.js?v=20261203-2"></script>
   <script src="./js/radar.js?v=20261203-7"></script>
-  <script src="./js/migrazioni.js?v=20261203-9"></script>
+  <script src="./js/migrazioni.js?v=20261203-10"></script>
   <script src="./js/map.js?v=20261203-2"></script>
   <script src="./js/squadra.js?v=20261203-2"></script>
   <script src="./js/medaglie.js?v=20261203-2"></script>
