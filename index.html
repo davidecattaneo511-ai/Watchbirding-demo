@@ -153,6 +153,10 @@
         </div>
 
         <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="birdnetPhoneMicBtn" type="button" class="hidden pill-outline px-3 py-1.5 rounded-full text-xs font-medium items-center gap-1.5" title="Trasmetti il microfono del telefono a BirdNET-Go su PC">
+            <span id="birdnetPhoneMicDot" class="w-2 h-2 rounded-full bg-current opacity-50"></span>
+            <span id="birdnetPhoneMicLabel">Mic Telefono</span>
+          </button>
           <button id="toggleLiveBtn" type="button" class="pill-outline px-3 py-1.5 rounded-full text-xs font-medium">
             Pausa
           </button>
@@ -774,8 +778,13 @@
           <button id="birdnetConnectBtn" type="button" class="pill-inverted px-2.5 py-1.5 rounded-lg text-xs font-semibold shrink-0">Connetti</button>
           <button id="birdnetDisconnectBtn" type="button" class="hidden pill-outline px-2.5 py-1.5 rounded-lg text-xs font-semibold shrink-0">Scollega</button>
         </div>
+        <div class="flex items-center justify-between gap-2">
+          <button id="birdnetModalMicBtn" type="button" class="hidden pill-outline px-2.5 py-1 rounded-full text-[11px] font-medium">
+            Invia Mic Telefono -> PC
+          </button>
+        </div>
         <p id="birdnetStatusText" class="font-mono-tech text-[10px] text-muted-theme leading-snug">
-          Punta al bridge locale su PC (<code>http://127.0.0.1:8081</code>) o IP Wi-Fi per iPhone. Sostituisce l'ascolto simulato con rilevamenti microfono reali.
+          Punta al bridge locale su PC (<code>http://127.0.0.1:8081</code>) o al tunnel HTTPS (<code>https://....trycloudflare.com</code>) per usare anche il microfono dell'iPhone.
         </p>
       </div>
 
@@ -1242,17 +1251,17 @@
 </div>
 
   <!-- ==================== MODULI APPLICAZIONE (ORDINE DIPENDENZE) ==================== -->
-  <script src="./js/core.js?v=20261203-1"></script>
-  <script src="./js/birddex.js?v=20261203-1"></script>
-  <script src="./js/scanner.js?v=20261203-1"></script>
-  <script src="./js/nav.js?v=20261203-1"></script>
-  <script src="./js/radio.js?v=20261203-1"></script>
-  <script src="./js/radar.js?v=20261203-1"></script>
-  <script src="./js/map.js?v=20261203-1"></script>
-  <script src="./js/squadra.js?v=20261203-1"></script>
-  <script src="./js/medaglie.js?v=20261203-1"></script>
-  <script src="./js/phylo.js?v=20261203-1"></script>
-  <script src="./js/schede.js?v=20261203-1"></script>
+  <script src="./js/core.js?v=20261203-2"></script>
+  <script src="./js/birddex.js?v=20261203-2"></script>
+  <script src="./js/scanner.js?v=20261203-2"></script>
+  <script src="./js/nav.js?v=20261203-2"></script>
+  <script src="./js/radio.js?v=20261203-2"></script>
+  <script src="./js/radar.js?v=20261203-2"></script>
+  <script src="./js/map.js?v=20261203-2"></script>
+  <script src="./js/squadra.js?v=20261203-2"></script>
+  <script src="./js/medaglie.js?v=20261203-2"></script>
+  <script src="./js/phylo.js?v=20261203-2"></script>
+  <script src="./js/schede.js?v=20261203-2"></script>
   <script>
     if ('serviceWorker' in navigator && /^https?:$/i.test(location.protocol)) {
       var hadCtrl = Boolean(navigator.serviceWorker.controller);

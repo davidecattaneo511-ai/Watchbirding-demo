@@ -771,7 +771,181 @@ function connectBirdNetGo(rawUrl, options = {}) {
   }
 }
 
+let phoneMicStream = null;
+let phoneMicCtx = null;
+let phoneMicSource = null;
+let phoneMicProcessor = null;
+let phoneMicMuteGain = null;
+let phoneMicSamples = [];
+let phoneMicSampleCount = 0;
+let phoneMicSending = false;
+const PHONE_MIC_TARGET_RATE = 48000;
+const PHONE_MIC_CHUNK_SAMPLES = 24000; // 0.5s @ 48kHz
+
+function resampleFloatToInt16(float32Buf, srcRate, dstRate) {
+  if (!float32Buf || !float32Buf.length) return new Int16Array(0);
+  if (srcRate === dstRate) {
+    const out = new Int16Array(float32Buf.length);
+    for (let i = 0; i < float32Buf.length; i++) {
+      const s = Math.max(-1, Math.min(1, float32Buf[i]));
+      out[i] = s < 0 ? s * 32768 : s * 32767;
+    }
+    return out;
+  }
+  const ratio = srcRate / dstRate;
+  const outLen = Math.max(1, Math.round(float32Buf.length / ratio));
+  const out = new Int16Array(outLen);
+  for (let i = 0; i < outLen; i++) {
+    const pos = i * ratio;
+    const idx = Math.floor(pos);
+    const frac = pos - idx;
+    const a = float32Buf[idx] || 0;
+    const b = float32Buf[Math.min(idx + 1, float32Buf.length - 1)] || a;
+    const s = Math.max(-1, Math.min(1, a + (b - a) * frac));
+    out[i] = s < 0 ? s * 32768 : s * 32767;
+  }
+  return out;
+}
+
+async function flushPhoneMicChunk(force = false) {
+  if (!state.birdnetMicActive || !state.birdnetUrl || phoneMicSending) return;
+  if (!force && phoneMicSampleCount < PHONE_MIC_CHUNK_SAMPLES) return;
+  if (!phoneMicSampleCount) return;
+
+  const merged = new Int16Array(phoneMicSampleCount);
+  let offset = 0;
+  for (const seg of phoneMicSamples) {
+    merged.set(seg, offset);
+    offset += seg.length;
+  }
+  phoneMicSamples = [];
+  phoneMicSampleCount = 0;
+
+  phoneMicSending = true;
+  try {
+    await fetch(`${state.birdnetUrl}/api/phone-audio`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'X-Sample-Rate': String(PHONE_MIC_TARGET_RATE),
+        'X-Channels': '1'
+      },
+      body: new Uint8Array(merged.buffer),
+      cache: 'no-store'
+    });
+  } catch (_) {
+    // Mantiene lo stream resiliente anche su brevi cali Wi-Fi
+  } finally {
+    phoneMicSending = false;
+  }
+}
+
+async function startPhoneMicToBirdNet() {
+  if (!state.birdnetUrl) {
+    showToast('Inserisci e connetti prima URL BirdNET-Go');
+    return;
+  }
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showToast('Su iPhone il microfono richiede HTTPS: usa l\'URL https://... di avvia_tunnel_https.bat');
+    return;
+  }
+  if (!state.birdnetConnected) {
+    connectBirdNetGo(state.birdnetUrl, { silent: true });
+  }
+
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) throw new Error('AudioContext non supportato');
+    phoneMicCtx = new AudioCtx({ sampleRate: PHONE_MIC_TARGET_RATE });
+    if (phoneMicCtx.state === 'suspended') {
+      await phoneMicCtx.resume();
+    }
+
+    phoneMicStream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        channelCount: 1
+      }
+    });
+
+    const srcRate = phoneMicCtx.sampleRate || PHONE_MIC_TARGET_RATE;
+    phoneMicSource = phoneMicCtx.createMediaStreamSource(phoneMicStream);
+    phoneMicProcessor = phoneMicCtx.createScriptProcessor(4096, 1, 1);
+    phoneMicMuteGain = phoneMicCtx.createGain();
+    phoneMicMuteGain.gain.value = 0;
+
+    phoneMicSamples = [];
+    phoneMicSampleCount = 0;
+    state.birdnetMicActive = true;
+
+    phoneMicProcessor.onaudioprocess = (ev) => {
+      if (!state.birdnetMicActive) return;
+      const input = ev.inputBuffer.getChannelData(0);
+      const pcm = resampleFloatToInt16(input, srcRate, PHONE_MIC_TARGET_RATE);
+      if (pcm.length) {
+        phoneMicSamples.push(pcm);
+        phoneMicSampleCount += pcm.length;
+        // Limita coda locale in memoria a 2s max se la rete rallenta
+        if (phoneMicSampleCount > PHONE_MIC_TARGET_RATE * 2) {
+          phoneMicSamples = [pcm];
+          phoneMicSampleCount = pcm.length;
+        }
+        if (phoneMicSampleCount >= PHONE_MIC_CHUNK_SAMPLES) {
+          flushPhoneMicChunk(false);
+        }
+      }
+    };
+
+    phoneMicSource.connect(phoneMicProcessor);
+    phoneMicProcessor.connect(phoneMicMuteGain);
+    phoneMicMuteGain.connect(phoneMicCtx.destination);
+
+    if (typeof syncBirdNetUI === 'function') syncBirdNetUI();
+    updateLiveStatusUI();
+    showToast('Microfono telefono attivo -> stream verso BirdNET-Go!');
+  } catch (err) {
+    await stopPhoneMicToBirdNet(true);
+    showToast(`Microfono non disponibile: ${err?.message || 'permesso negato'}`);
+  }
+}
+
+async function stopPhoneMicToBirdNet(silent = false) {
+  state.birdnetMicActive = false;
+  phoneMicSamples = [];
+  phoneMicSampleCount = 0;
+  try { phoneMicProcessor?.disconnect(); } catch (_) {}
+  try { phoneMicSource?.disconnect(); } catch (_) {}
+  try { phoneMicMuteGain?.disconnect(); } catch (_) {}
+  if (phoneMicStream) {
+    try { phoneMicStream.getTracks().forEach(t => t.stop()); } catch (_) {}
+    phoneMicStream = null;
+  }
+  if (phoneMicCtx) {
+    try { await phoneMicCtx.close(); } catch (_) {}
+    phoneMicCtx = null;
+  }
+  phoneMicProcessor = null;
+  phoneMicSource = null;
+  phoneMicMuteGain = null;
+  if (state.birdnetUrl) {
+    fetch(`${state.birdnetUrl}/api/phone-audio/stop`, { method: 'POST' }).catch(() => {});
+  }
+  if (typeof syncBirdNetUI === 'function') syncBirdNetUI();
+  updateLiveStatusUI();
+  if (!silent) showToast('Microfono telefono fermato');
+}
+
+function togglePhoneMicToBirdNet() {
+  if (state.birdnetMicActive) stopPhoneMicToBirdNet(false);
+  else startPhoneMicToBirdNet();
+}
+
 function disconnectBirdNetGo(resumeSimulation = true, clearSaved = true) {
+  if (state.birdnetMicActive) {
+    stopPhoneMicToBirdNet(true);
+  }
   clearBirdNetHandles();
   state.birdnetConnected = false;
   state.birdnetConnecting = false;
@@ -819,12 +993,14 @@ function updateLiveStatusUI() {
   if (headerDot) headerDot.classList.toggle('paused', !state.isLive);
   if (statusDot) statusDot.classList.toggle('paused', !state.isLive);
   if (headerText) {
-    if (state.birdnetConnecting) headerText.textContent = 'CONN...';
+    if (state.birdnetMicActive) headerText.textContent = 'MIC->PC';
+    else if (state.birdnetConnecting) headerText.textContent = 'CONN...';
     else if (state.birdnetConnected) headerText.textContent = state.isLive ? 'BIRDNET' : 'PAUSA';
     else headerText.textContent = state.isLive ? 'LIVE' : 'PAUSA';
   }
   if (statusLabel) {
-    if (state.birdnetConnecting) statusLabel.textContent = 'Connessione a BirdNET-Go...';
+    if (state.birdnetMicActive) statusLabel.textContent = 'Mic Telefono -> BirdNET-Go attivo';
+    else if (state.birdnetConnecting) statusLabel.textContent = 'Connessione a BirdNET-Go...';
     else if (state.birdnetConnected) statusLabel.textContent = state.isLive ? 'BirdNET-Go locale attivo' : 'BirdNET-Go in pausa';
     else statusLabel.textContent = state.isLive ? 'Ascolto simulato attivo' : 'Ascolto in pausa';
   }
@@ -1990,13 +2166,19 @@ function syncBirdNetUI() {
   const urlInp = document.getElementById('birdnetUrlInput');
   const connBtn = document.getElementById('birdnetConnectBtn');
   const discBtn = document.getElementById('birdnetDisconnectBtn');
+  const modalMicBtn = document.getElementById('birdnetModalMicBtn');
+  const phoneMicBtn = document.getElementById('birdnetPhoneMicBtn');
+  const phoneMicDot = document.getElementById('birdnetPhoneMicDot');
+  const phoneMicLabel = document.getElementById('birdnetPhoneMicLabel');
   const statusEl = document.getElementById('birdnetStatusText');
 
   if (urlInp && state.birdnetUrl && document.activeElement !== urlInp) {
     urlInp.value = state.birdnetUrl;
   }
   if (badge) {
-    if (state.birdnetConnecting) {
+    if (state.birdnetMicActive) {
+      badge.textContent = 'Mic -> PC';
+    } else if (state.birdnetConnecting) {
       badge.textContent = 'Connessione...';
     } else if (state.birdnetConnected) {
       badge.textContent = 'Connesso';
@@ -2005,8 +2187,8 @@ function syncBirdNetUI() {
     } else {
       badge.textContent = 'Simulazione';
     }
-    badge.classList.toggle('pill-inverted', state.birdnetConnected);
-    badge.classList.toggle('text-muted-theme', !state.birdnetConnected);
+    badge.classList.toggle('pill-inverted', state.birdnetConnected || state.birdnetMicActive);
+    badge.classList.toggle('text-muted-theme', !state.birdnetConnected && !state.birdnetMicActive);
   }
   if (connBtn) {
     connBtn.textContent = state.birdnetConnected ? 'Riconnetti' : (state.birdnetConnecting ? '...' : 'Connetti');
@@ -2014,15 +2196,37 @@ function syncBirdNetUI() {
   if (discBtn) {
     discBtn.classList.toggle('hidden', !state.birdnetUrl && !state.birdnetConnected && !state.birdnetConnecting);
   }
+  if (modalMicBtn) {
+    modalMicBtn.classList.toggle('hidden', !state.birdnetUrl && !state.birdnetConnected);
+    modalMicBtn.classList.toggle('pill-inverted', state.birdnetMicActive);
+    modalMicBtn.classList.toggle('pill-outline', !state.birdnetMicActive);
+    modalMicBtn.textContent = state.birdnetMicActive ? 'Ferma Mic Telefono -> PC' : 'Invia Mic Telefono -> PC';
+  }
+  if (phoneMicBtn) {
+    const showMic = Boolean(state.birdnetConnected || state.birdnetMicActive);
+    phoneMicBtn.classList.toggle('hidden', !showMic);
+    phoneMicBtn.classList.toggle('inline-flex', showMic);
+    phoneMicBtn.classList.toggle('pill-inverted', state.birdnetMicActive);
+    phoneMicBtn.classList.toggle('pill-outline', !state.birdnetMicActive);
+  }
+  if (phoneMicDot) {
+    phoneMicDot.style.opacity = state.birdnetMicActive ? '1' : '0.45';
+    phoneMicDot.style.backgroundColor = state.birdnetMicActive ? '#ef4444' : 'currentColor';
+  }
+  if (phoneMicLabel) {
+    phoneMicLabel.textContent = state.birdnetMicActive ? 'Mic ON' : 'Mic Telefono';
+  }
   if (statusEl) {
-    if (state.birdnetLastError) {
+    if (state.birdnetMicActive) {
+      statusEl.textContent = `Microfono attivo: audio PCM 48kHz inviato a ${state.birdnetUrl} -> BirdNET-Go RTSP.`;
+    } else if (state.birdnetLastError) {
       statusEl.textContent = `${state.birdnetLastError} · Avvia D:\\Download\\BirdNET-Go\\avvia_tutto.bat e riprova.`;
     } else if (state.birdnetConnected) {
       statusEl.textContent = `Streaming live attivo da ${state.birdnetUrl} (modello BirdNET locale).`;
     } else if (state.birdnetConnecting) {
       statusEl.textContent = `Tentativo di connessione a ${state.birdnetUrl}...`;
     } else {
-      statusEl.innerHTML = 'Punta al bridge locale su PC (<code>http://127.0.0.1:8081</code>) o IP Wi-Fi per iPhone. Sostituisce l\'ascolto simulato con rilevamenti microfono reali.';
+      statusEl.innerHTML = 'Punta al bridge locale su PC (<code>http://127.0.0.1:8081</code>) o al tunnel HTTPS (<code>https://....trycloudflare.com</code>) per usare anche il microfono dell\'iPhone.';
     }
   }
 }
@@ -2084,6 +2288,8 @@ function bindEvents() {
     if (inp) inp.value = '';
     disconnectBirdNetGo(true, true);
   });
+  document.getElementById('birdnetPhoneMicBtn')?.addEventListener('click', togglePhoneMicToBirdNet);
+  document.getElementById('birdnetModalMicBtn')?.addEventListener('click', togglePhoneMicToBirdNet);
   document.getElementById('birdnetUrlInput')?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();

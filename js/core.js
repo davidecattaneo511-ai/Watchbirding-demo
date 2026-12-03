@@ -1504,6 +1504,7 @@ const state = {
   birdnetUrl: '',
   birdnetConnected: false,
   birdnetConnecting: false,
+  birdnetMicActive: false,
   birdnetLastError: '',
   useLocalStickers: false,
   localStickerPath: './stickers/',
