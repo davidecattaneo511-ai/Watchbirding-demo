@@ -131,12 +131,15 @@ function stopBirdCry() {
   updateCryPlayerUI('Verso specie', 'Tocca ▶ per ascoltare il richiamo', false);
 }
 
-async function fetchCryCandidates(sp) {
+async function fetchCryCandidates(sp, onQuickBatch = null) {
   if (!sp || !sp.sci) return [];
   const cacheKey = `${sp.sci.toLowerCase()}|${state.proAudioOnly ? 'pro' : 'all'}`;
   if (cryCache.has(cacheKey)) return cryCache.get(cacheKey);
 
-  const candidates = await fetchBestBirdAudioCandidates(sp, { proOnly: state.proAudioOnly });
+  const candidates = await fetchBestBirdAudioCandidates(sp, {
+    proOnly: state.proAudioOnly,
+    onQuickBatch
+  });
   cryCache.set(cacheKey, candidates);
   return candidates;
 }
@@ -180,8 +183,8 @@ function tryPlayCandidateAt(index, token, sp) {
     tryPlayCandidateAt(index + 1, token, sp);
   };
 
-  // Se uno stream (es. Xeno-Canto lento o WAV pesante) resta bloccato oltre 2.8s senza iniziare a bufferizzare, passa subito al prossimo (es. iNaturalist)
-  cryStallTimer = setTimeout(advanceNext, 2800);
+  // Se uno stream resta bloccato oltre 2s senza iniziare a bufferizzare, passa subito al prossimo
+  cryStallTimer = setTimeout(advanceNext, 2000);
 
   birdCryAudio.onloadeddata = () => {
     clearTimeout(cryStallTimer);
@@ -242,10 +245,17 @@ async function playBirdCry(sp) {
   } catch (e) {}
 
   updateCryPlayerUI('Ricerca richiamo…', sp.sci, false);
-  const candidates = await fetchCryCandidates(sp);
+  let startedQuick = false;
+  const candidates = await fetchCryCandidates(sp, (quickBatch) => {
+    if (token !== activeCryFetchToken || startedQuick || !quickBatch.length) return;
+    startedQuick = true;
+    activeCryCandidates = quickBatch;
+    updateCryNextBtnUI();
+    tryPlayCandidateAt(0, token, sp);
+  });
   if (token !== activeCryFetchToken) return;
 
-  if (!candidates.length) {
+  if (!candidates.length && !startedQuick) {
     updateCryPlayerUI('Nessun audio trovato', 'Apri la scheda eBird per i richiami ↗', false);
     if (state.autoplayVoice && isNationalVoiceEligible(sp) && !voicePlayedForActiveSheet) {
       scheduleDexVoice(sp, 250);
@@ -253,9 +263,23 @@ async function playBirdCry(sp) {
     return;
   }
 
-  activeCryCandidates = candidates;
-  updateCryNextBtnUI();
-  tryPlayCandidateAt(0, token, sp);
+  if (!startedQuick) {
+    activeCryCandidates = candidates;
+    updateCryNextBtnUI();
+    tryPlayCandidateAt(0, token, sp);
+  } else if (candidates.length) {
+    // Mantiene la traccia in riproduzione al posto 0 e aggiunge eventuali altri candidati in coda per "Successivo"
+    const currentUrl = activeCryCandidates[activeCryIndex]?.url;
+    const extras = candidates.filter(c => c.url !== currentUrl);
+    if (currentUrl) {
+      const curItem = activeCryCandidates[activeCryIndex];
+      activeCryCandidates = [curItem, ...extras];
+      activeCryIndex = 0;
+    } else {
+      activeCryCandidates = candidates;
+    }
+    updateCryNextBtnUI();
+  }
 }
 
 /**

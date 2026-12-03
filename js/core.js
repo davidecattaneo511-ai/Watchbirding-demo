@@ -2530,13 +2530,20 @@ async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
           : (/^https?:\/\//i.test(fallbackUrl) ? fallbackUrl : '');
         if (!bestUrl) return;
 
+        // Penalizza file molto lunghi (lenti da scaricare su mobile) e premia clip brevi e puliti (5s-45s)
+        const lenParts = String(r.length || '').trim().split(':').map(Number);
+        const durSec = lenParts.length === 2 && !lenParts.some(Number.isNaN)
+          ? (lenParts[0] * 60 + lenParts[1])
+          : (lenParts.length === 1 && !Number.isNaN(lenParts[0]) ? lenParts[0] : 0);
+        const durBonus = durSec > 0 ? (durSec <= 45 ? 16 : (durSec > 90 ? -24 : 0)) : 0;
+
         const qRating = String(r.q || '').toUpperCase();
         const qBonus = qRating === 'A' ? 140 : (qRating === 'B' ? 105 : 60);
         const bgList = Array.isArray(r.also) ? r.also.filter(Boolean) : [];
         const bgPenalty = bgList.length > 0 ? Math.min(28, bgList.length * 8) : 12;
         const typeBonus = /song|call/i.test(r.type || '') ? 8 : 0;
         const euBonus = /italy|france|spain|germany|switzerland|austria|united kingdom|netherlands|sweden|norway|poland|greece|hungary|portugal/i.test(r.cnt || '') ? 10 : 0;
-        const score = qBonus + typeBonus + euBonus + extBonus - bgPenalty;
+        const score = qBonus + typeBonus + euBonus + extBonus + durBonus - bgPenalty;
         const source = `Xeno-Canto ${qRating ? `[${qRating}] ` : ''}· ${r.rec || 'Pro'}`;
         addXcCand({ url: bestUrl, score, isPro: qRating === 'A' || qRating === 'B', source });
       });
@@ -2550,7 +2557,7 @@ async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
     try {
       const qGrade = researchOnly ? '&quality_grade=research&captive=false' : '';
       const url = `https://api.inaturalist.org/v1/observations?taxon_name=${encodeURIComponent(sciName)}&sounds=true${qGrade}&per_page=8&order_by=votes&order=desc`;
-      const { ok, data } = await fetchJsonWithTimeout(url, 3500);
+      const { ok, data } = await fetchJsonWithTimeout(url, 3200);
       if (!ok || !data) return;
       const results = Array.isArray(data.results) ? data.results : [];
       for (const obs of results) {
@@ -2575,32 +2582,49 @@ async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
     } catch (_) {}
   };
 
-  // Primo passaggio in PARALLELO: XC (se chiave presente) + iNaturalist Research Grade sul nome primario
-  const primaryTasks = [queryInatVariant(variants[0], true)];
-  if (xcKey) primaryTasks.push(queryXcVariant(variants[0]));
+  const buildRankedList = () => {
+    const xcSorted = xcCandidates.slice().sort((a, b) => b.score - a.score);
+    const inatSorted = inatCandidates.slice().sort((a, b) => b.score - a.score);
+    const xcFiltered = proOnly ? xcSorted.filter(c => c.score >= 55) : xcSorted;
+    const inatClean = proOnly ? inatSorted.filter(c => c.score >= 55) : inatSorted;
+    const inatPool = inatClean.length > 0 ? inatClean : inatSorted;
+    const xcTop = (xcFiltered.length > 0 || !proOnly ? xcFiltered : xcSorted).slice(0, 2);
+    const inatTop = inatPool.slice(0, 3);
+    return [...xcTop, ...inatTop].slice(0, 5);
+  };
+
+  const onQuickBatch = typeof opts.onQuickBatch === 'function' ? opts.onQuickBatch : null;
+  let quickFired = false;
+  const emitQuickIfReady = () => {
+    if (!onQuickBatch || quickFired) return;
+    const ranked = buildRankedList();
+    if (ranked.length > 0) {
+      quickFired = true;
+      onQuickBatch(ranked);
+    }
+  };
+
+  // Avvia XC (se presente) + iNaturalist RG in parallelo: appena UNO dei due risponde con audio, emette subito!
+  const primaryTasks = [
+    queryInatVariant(variants[0], true).then(() => { emitQuickIfReady(); })
+  ];
+  if (xcKey) {
+    primaryTasks.push(queryXcVariant(variants[0]).then(() => { emitQuickIfReady(); }));
+  }
   await Promise.all(primaryTasks);
 
   // Fallback parallelo su sinonimi / grado non-RG solo se non abbiamo trovato quasi nulla
   if (xcCandidates.length + inatCandidates.length < 2) {
     const fallbackTasks = [];
     if (variants[1]) {
-      fallbackTasks.push(queryInatVariant(variants[1], true));
-      if (xcKey) fallbackTasks.push(queryXcVariant(variants[1]));
+      fallbackTasks.push(queryInatVariant(variants[1], true).then(() => { emitQuickIfReady(); }));
+      if (xcKey) fallbackTasks.push(queryXcVariant(variants[1]).then(() => { emitQuickIfReady(); }));
     }
     if (inatCandidates.length === 0) {
-      fallbackTasks.push(queryInatVariant(variants[0], false));
+      fallbackTasks.push(queryInatVariant(variants[0], false).then(() => { emitQuickIfReady(); }));
     }
     if (fallbackTasks.length) await Promise.all(fallbackTasks);
   }
 
-  xcCandidates.sort((a, b) => b.score - a.score);
-  inatCandidates.sort((a, b) => b.score - a.score);
-
-  const xcFiltered = proOnly ? xcCandidates.filter(c => c.score >= 55) : xcCandidates;
-  const inatClean = proOnly ? inatCandidates.filter(c => c.score >= 55) : inatCandidates;
-  const inatPool = inatClean.length > 0 ? inatClean : inatCandidates;
-
-  const xcTop = (xcFiltered.length > 0 || !proOnly ? xcFiltered : xcCandidates).slice(0, 2);
-  const inatTop = inatPool.slice(0, 3);
-  return [...xcTop, ...inatTop].slice(0, 5);
+  return buildRankedList();
 }

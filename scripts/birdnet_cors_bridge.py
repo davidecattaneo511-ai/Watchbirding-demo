@@ -212,16 +212,13 @@ class PhoneAudioRtspFeeder:
         self._running = False
         if self._proc:
             try:
-                if self._proc.stdin:
-                    self._proc.stdin.close()
-                self._proc.terminate()
+                self._proc.kill()
                 self._proc.wait(timeout=2)
             except Exception:
-                try:
-                    self._proc.kill()
-                except Exception:
-                    pass
+                pass
             self._proc = None
+        if self._thread and self._thread.is_alive():
+            self._thread.join(timeout=1.0)
 
 
 class ThreadingHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
