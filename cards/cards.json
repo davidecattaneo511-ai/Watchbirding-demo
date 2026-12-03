@@ -2,9 +2,17 @@
   "avatar": {
     "id": "birder_avatar",
     "file": "./cards/birder_avatar.wbcard",
-    "mime": "image/gif",
-    "width": 360,
-    "height": 640
+    "mime": "image/webp",
+    "width": 1440,
+    "height": 2135,
+    "anim": {
+      "cols": 6,
+      "rows": 5,
+      "frames": 30,
+      "fps": 10,
+      "fw": 240,
+      "fh": 427
+    }
   },
   "cards": [
     {

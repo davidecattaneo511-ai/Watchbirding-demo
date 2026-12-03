@@ -34,7 +34,10 @@
 
   let manifestData = null;
   let customCardsMeta = [];
-  let unlockedAssets = new Map(); // id -> objectURL
+  let unlockedAssets = new Map(); // id -> objectURL / dataURL
+  let unlockedAnimMeta = new Map(); // id -> { cols, rows, frames, fps, fw, fh }
+  let avatarAnimRaf = 0;
+  let avatarAnimState = null;
   let isUnlocked = false;
   let pdfJsPromise = null;
 
@@ -137,10 +140,90 @@
     }[ch]));
   }
 
+  function stopAvatarAnimation() {
+    if (avatarAnimRaf) {
+      cancelAnimationFrame(avatarAnimRaf);
+      avatarAnimRaf = 0;
+    }
+  }
+
+  function drawAvatarFrame(idx) {
+    if (!avatarAnimState) return;
+    const { canvas, spriteImg, anim } = avatarAnimState;
+    if (!canvas || !spriteImg || !spriteImg.complete || !spriteImg.naturalWidth) return;
+    const cols = Math.max(1, Number(anim.cols) || 1);
+    const fw = Number(anim.fw) || Math.floor(spriteImg.naturalWidth / cols);
+    const fh = Number(anim.fh) || spriteImg.naturalHeight;
+    if (canvas.width !== fw) canvas.width = fw;
+    if (canvas.height !== fh) canvas.height = fh;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const col = idx % cols;
+    const row = Math.floor(idx / cols);
+    ctx.clearRect(0, 0, fw, fh);
+    ctx.drawImage(spriteImg, col * fw, row * fh, fw, fh, 0, 0, fw, fh);
+  }
+
+  function startAvatarAnimation() {
+    stopAvatarAnimation();
+    if (!section.classList.contains('active') || !avatarAnimState) return;
+    const { spriteImg, anim } = avatarAnimState;
+    if (!spriteImg || !spriteImg.complete || !spriteImg.naturalWidth) return;
+    const totalFrames = Math.max(1, Number(anim.frames) || 1);
+    if (totalFrames <= 1) {
+      drawAvatarFrame(0);
+      return;
+    }
+    const frameIntervalMs = 1000 / Math.max(1, Number(anim.fps) || 10);
+    avatarAnimState.lastTick = performance.now();
+
+    const step = (now) => {
+      if (!section.classList.contains('active') || !avatarAnimState) {
+        avatarAnimRaf = 0;
+        return;
+      }
+      if (now - avatarAnimState.lastTick >= frameIntervalMs) {
+        avatarAnimState.lastTick = now - ((now - avatarAnimState.lastTick) % frameIntervalMs);
+        avatarAnimState.frameIdx = (avatarAnimState.frameIdx + 1) % totalFrames;
+        drawAvatarFrame(avatarAnimState.frameIdx);
+      }
+      avatarAnimRaf = requestAnimationFrame(step);
+    };
+    avatarAnimRaf = requestAnimationFrame(step);
+  }
+
+  function mountAvatarMedia(url, anim) {
+    stopAvatarAnimation();
+    avatarAnimState = null;
+    if (anim && Number(anim.frames) > 1 && Number(anim.fw) > 0 && Number(anim.fh) > 0) {
+      avatarSlotEl.innerHTML = `<canvas class="wb-bc-avatar-canvas" width="${Number(anim.fw)}" height="${Number(anim.fh)}" role="img" aria-label="Davide Cattaneo"></canvas>`;
+      const canvas = avatarSlotEl.querySelector('canvas.wb-bc-avatar-canvas');
+      const spriteImg = new Image();
+      spriteImg.decoding = 'async';
+      avatarAnimState = { url, anim, canvas, spriteImg, frameIdx: 0, lastTick: 0 };
+      spriteImg.onload = () => {
+        if (!avatarAnimState || avatarAnimState.url !== url) return;
+        drawAvatarFrame(0);
+        startAvatarAnimation();
+      };
+      spriteImg.src = url;
+    } else {
+      avatarSlotEl.innerHTML = `<img src="${url}" alt="Davide Cattaneo" />`;
+    }
+  }
+
   function renderAvatarAndCards() {
     if (isUnlocked && unlockedAssets.has('birder_avatar')) {
-      avatarSlotEl.innerHTML = `<img src="${unlockedAssets.get('birder_avatar')}" alt="Davide Cattaneo" />`;
+      const avatarUrl = unlockedAssets.get('birder_avatar');
+      const anim = unlockedAnimMeta.get('birder_avatar') || (manifestData && manifestData.avatar && manifestData.avatar.anim) || null;
+      if (!avatarAnimState || avatarAnimState.url !== avatarUrl || !avatarSlotEl.querySelector('canvas, img')) {
+        mountAvatarMedia(avatarUrl, anim);
+      } else if (avatarAnimState) {
+        startAvatarAnimation();
+      }
     } else {
+      stopAvatarAnimation();
+      avatarAnimState = null;
       avatarSlotEl.innerHTML = `
         <div class="wb-bc-avatar-locked" title="Inserisci il codice personale per sbloccare la foto">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -242,18 +325,24 @@
       }
 
       const targets = [];
-      if (manifest.avatar) targets.push({ id: manifest.avatar.id, expectedMime: manifest.avatar.mime || '', isBase: true });
-      (manifest.cards || []).forEach(c => targets.push({ id: c.id, expectedMime: c.mime || '', isBase: true }));
-      customCardsMeta.forEach(c => targets.push({ id: c.id, expectedMime: '', isBase: false }));
+      if (manifest.avatar) targets.push({ id: manifest.avatar.id, expectedMime: manifest.avatar.mime || '', expectedAnim: manifest.avatar.anim || null, isBase: true });
+      (manifest.cards || []).forEach(c => targets.push({ id: c.id, expectedMime: c.mime || '', expectedAnim: c.anim || null, isBase: true }));
+      customCardsMeta.forEach(c => targets.push({ id: c.id, expectedMime: '', expectedAnim: null, isBase: false }));
 
       let restoredBase = 0;
       for (const item of targets) {
         const match = (await cache.match(`/__wb_unlocked/${item.id}`)) || (await cache.match(`/__wb_unlocked/${item.id}.png`));
         if (match) {
-          const cachedMime = match.headers.get('Content-Type') || '';
-          if (item.expectedMime === 'image/gif' && cachedMime && cachedMime !== 'image/gif') {
-            continue; // Forza ri-sblocco se in cache c'era ancora la vecchia versione statica PNG
+          const cachedMime = (match.headers.get('Content-Type') || '').toLowerCase();
+          if (item.expectedMime && cachedMime && cachedMime !== item.expectedMime.toLowerCase()) {
+            continue; // Forza ri-sblocco se in cache c'era una versione precedente (GIF/PNG)
           }
+          let animMeta = item.expectedAnim || null;
+          const animHdr = match.headers.get('X-WB-Anim');
+          if (animHdr) {
+            try { animMeta = JSON.parse(animHdr); } catch (_) {}
+          }
+          if (animMeta) unlockedAnimMeta.set(item.id, animMeta);
           const rawBuf = await match.arrayBuffer();
           const mime = cachedMime || item.expectedMime || 'image/png';
           const blob = new Blob([rawBuf], { type: mime });
@@ -288,17 +377,22 @@
 
       const cache = ('caches' in window) ? await caches.open(CACHE_NAME) : null;
       const nextMap = new Map();
+      const nextAnimMap = new Map();
 
       for (const item of targets) {
         const res = await fetch(`${item.file}?t=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error(`Impossibile leggere ${item.file}`);
         const encJson = await res.json();
         const plainBlob = await decryptWbCardBlob(encJson, code);
-        const mime = encJson.mime || 'image/png';
+        const mime = encJson.mime || item.mime || 'image/png';
+        const animMeta = encJson.anim || item.anim || null;
+        if (animMeta) nextAnimMap.set(item.id, animMeta);
         if (cache) {
+          const hdrs = { 'Content-Type': mime };
+          if (animMeta) hdrs['X-WB-Anim'] = JSON.stringify(animMeta);
           await cache.put(
             `/__wb_unlocked/${item.id}`,
-            new Response(plainBlob, { headers: { 'Content-Type': mime } })
+            new Response(plainBlob, { headers: hdrs })
           );
         }
         nextMap.set(item.id, await blobToSafeMediaUrl(plainBlob, mime));
@@ -312,6 +406,7 @@
         if (!customCardsMeta.some(c => c.id === k)) revokeAssetUrl(u);
       });
 
+      unlockedAnimMeta = nextAnimMap;
       unlockedAssets = nextMap;
       isUnlocked = true;
       if (codeInput) codeInput.value = '';
@@ -324,6 +419,9 @@
   }
 
   async function lockAndClearCache() {
+    stopAvatarAnimation();
+    avatarAnimState = null;
+    unlockedAnimMeta.clear();
     unlockedAssets.forEach(u => revokeAssetUrl(u));
     unlockedAssets.clear();
     customCardsMeta = [];
@@ -470,7 +568,10 @@
 
   let initialized = false;
   const obs = new MutationObserver(async () => {
-    if (!section.classList.contains('active')) return;
+    if (!section.classList.contains('active')) {
+      stopAvatarAnimation();
+      return;
+    }
     renderBirderStats();
     if (!initialized) {
       initialized = true;
@@ -479,6 +580,8 @@
         try { await loadManifest(); } catch (_) {}
         renderAvatarAndCards();
       }
+    } else {
+      startAvatarAnimation();
     }
   });
   obs.observe(section, { attributes: true, attributeFilter: ['class'] });

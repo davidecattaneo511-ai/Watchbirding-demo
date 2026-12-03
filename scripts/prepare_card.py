@@ -5,28 +5,16 @@ WatchBirding — Convertitore & Cifratore Schede Private (PDF / PNG / JPG / GIF 
 Funzionalità:
 1. Converte qualsiasi PDF o immagine (PNG/JPG/WebP/GIF) nel formato standard WatchBirding:
    - mode="card"   -> PNG 1016x640 (formato tessera ID-1 85.6x54mm, angoli smussati)
-   - mode="avatar" -> PNG o GIF animata trasparente per lo sprite Birder
-   - --remove-green -> Rimuove automaticamente lo sfondo green-screen (anche su GIF animate tramite ffmpeg)
-2. Cifra il risultato in AES-256-GCM (PBKDF2-SHA256, 150.000 iterazioni) dentro cards/*.wbcard,
-   così le immagini personali restano protette anche su repository GitHub Pages pubblici.
-
-Requisiti: Python 3 + Chrome/Edge installato (+ ffmpeg per rimozione sfondo verde su GIF animate).
-
-Esempi d'uso:
-  # Cifra tutte le schede predefinite con il tuo codice:
-  py scripts/prepare_card.py --code IL_TUO_CODICE
-
-  # Sostituisci lo sprite Birder con una GIF animata rimuovendo lo sfondo verde:
-  py scripts/prepare_card.py --input "birder.gif" --id birder_avatar --mode avatar --remove-green --code IL_TUO_CODICE
-
-  # Aggiungi una nuova tessera da PDF o PNG:
-  py scripts/prepare_card.py --input "nuova_tessera.pdf" --id "tessera_custom" --title "Tessera Ente" --mode card --code IL_TUO_CODICE
+   - mode="avatar" -> Per GIF animate (con --remove-green o normale): genera una Sprite-Sheet WebP RGBA
+                      trasparente con animazione su <canvas> (100% compatibile e fluida su Safari iOS)
+2. Cifra il risultato in AES-256-GCM (PBKDF2-SHA256, 150.000 iterazioni) dentro cards/*.wbcard.
 """
 
 import argparse
 import base64
 import http.server
 import json
+import math
 import os
 import shutil
 import socketserver
@@ -149,7 +137,7 @@ function bytesToB64(u8) {
   return btoa(bin);
 }
 
-async function encryptBytesAesGcm(plainU8, passcode, mime) {
+async function encryptBytesAesGcm(plainU8, passcode, mime, anim) {
   const enc = new TextEncoder();
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -163,7 +151,7 @@ async function encryptBytesAesGcm(plainU8, passcode, mime) {
     ['encrypt']
   );
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aesKey, plainU8);
-  return {
+  const out = {
     v: 1,
     alg: 'PBKDF2-SHA256/AES-256-GCM',
     iter,
@@ -172,6 +160,8 @@ async function encryptBytesAesGcm(plainU8, passcode, mime) {
     iv: bytesToB64(iv),
     ct: bytesToB64(new Uint8Array(ct))
   };
+  if (anim) out.anim = anim;
+  return out;
 }
 
 (async () => {
@@ -192,12 +182,13 @@ async function encryptBytesAesGcm(plainU8, passcode, mime) {
         outH = canvas.height;
         outMime = 'image/png';
       }
-      const encObj = await encryptBytesAesGcm(outU8, job.code, outMime);
+      const encObj = await encryptBytesAesGcm(outU8, job.code, outMime, item.anim || null);
       results.push({
         id: item.id,
         width: outW,
         height: outH,
         mime: outMime,
+        anim: item.anim || null,
         rawB64: item.savePreviewPng ? bytesToB64(outU8) : null,
         wbcard: encObj
       });
@@ -229,28 +220,70 @@ def detect_corner_green_hex(ffmpeg_bin, path):
     return '0x52d251'
 
 
-def remove_green_screen(abs_in, tmp_dir):
+def probe_video_stream(path):
+    ffprobe_bin = shutil.which('ffprobe')
+    if not ffprobe_bin:
+        return 360, 640, 10.0, 30
+    p = subprocess.run(
+        [ffprobe_bin, '-v', 'error', '-count_frames', '-select_streams', 'v:0',
+         '-show_entries', 'stream=width,height,r_frame_rate,nb_read_frames',
+         '-of', 'json', path],
+        capture_output=True, text=True
+    )
+    st = json.loads(p.stdout)['streams'][0]
+    w = int(st.get('width', 360))
+    h = int(st.get('height', 640))
+    frames = int(st.get('nb_read_frames', 30))
+    fps_raw = str(st.get('r_frame_rate', '10/1'))
+    num, _, den = fps_raw.partition('/')
+    fps = float(num) / float(den or 1) if float(den or 1) > 0 else 10.0
+    return w, h, round(fps, 2), frames
+
+
+def convert_gif_to_sprite_sheet(abs_in, tmp_dir, do_green):
     ffmpeg_bin = shutil.which('ffmpeg')
     if not ffmpeg_bin:
-        raise RuntimeError('ffmpeg non trovato nel PATH: necessario per --remove-green.')
+        raise RuntimeError('ffmpeg non trovato nel PATH: necessario per processare la GIF animata.')
+
+    src_w, src_h, fps, frames = probe_video_stream(abs_in)
+    fw = 240
+    fh = int(round(src_h * (fw / max(1, src_w))))
+    cols = min(6, max(1, frames))
+    rows = int(math.ceil(frames / cols))
+
+    filters = []
+    if do_green:
+        key_hex = detect_corner_green_hex(ffmpeg_bin, abs_in)
+        filters.append(f'colorkey={key_hex}:0.12:0.02')
+    filters.append(f'scale={fw}:{fh}')
+    filters.append(f'tile={cols}x{rows}')
+
+    out_path = os.path.join(tmp_dir, 'avatar_spritesheet.webp')
+    subprocess.run(
+        [ffmpeg_bin, '-y', '-v', 'error', '-i', abs_in,
+         '-vf', ','.join(filters), '-frames:v', '1',
+         '-c:v', 'libwebp', '-quality', '84', out_path],
+        check=True
+    )
+    anim = {
+        'cols': cols,
+        'rows': rows,
+        'frames': frames,
+        'fps': fps if fps > 0 else 10,
+        'fw': fw,
+        'fh': fh
+    }
+    return out_path, 'image/webp', fw * cols, fh * rows, anim
+
+
+def remove_green_static(abs_in, tmp_dir):
+    ffmpeg_bin = shutil.which('ffmpeg')
+    if not ffmpeg_bin:
+        raise RuntimeError('ffmpeg non trovato nel PATH.')
     key_hex = detect_corner_green_hex(ffmpeg_bin, abs_in)
-    is_gif = abs_in.lower().endswith('.gif')
-    if is_gif:
-        out_path = os.path.join(tmp_dir, 'clean_anim.gif')
-        vf = f'colorkey={key_hex}:0.12:0.02,split[s0][s1];[s0]palettegen=reserve_transparent=1:stats_mode=diff[p];[s1][p]paletteuse=alpha_threshold=128:dither=bayer'
-        subprocess.run([ffmpeg_bin, '-y', '-v', 'error', '-i', abs_in, '-filter_complex', vf, out_path], check=True)
-        return out_path, 'image/gif', True
     out_path = os.path.join(tmp_dir, 'clean_frame.png')
     subprocess.run([ffmpeg_bin, '-y', '-v', 'error', '-i', abs_in, '-vf', f'colorkey={key_hex}:0.12:0.02', out_path], check=True)
-    return out_path, 'image/png', False
-
-
-def get_gif_dimensions(path):
-    with open(path, 'rb') as f:
-        hdr = f.read(10)
-    if len(hdr) >= 10 and hdr[:3] == b'GIF':
-        return int.from_bytes(hdr[6:8], 'little'), int.from_bytes(hdr[8:10], 'little')
-    return 360, 640
+    return out_path
 
 
 def process_items_with_browser(items, passcode):
@@ -347,7 +380,7 @@ def main():
     parser.add_argument('--subtitle', default='', help='Sottotitolo opzionale della tessera.')
     parser.add_argument('--mode', choices=['card', 'avatar'], default='card', help='Tipo di ritaglio/formato.')
     parser.add_argument('--radius', type=int, default=36, help='Raggio smussatura angoli in px per tessere (default: 36).')
-    parser.add_argument('--remove-green', action='store_true', help='Rimuove automaticamente lo sfondo verde (supporta GIF animate).')
+    parser.add_argument('--remove-green', action='store_true', help='Rimuove automaticamente lo sfondo verde (supporta GIF -> sprite-sheet animata).')
     parser.add_argument('--save-preview', action='store_true', help='Salva anche una copia in chiaro in assets_private/.')
     args = parser.parse_args()
 
@@ -359,13 +392,16 @@ def main():
     try:
         def build_item(cid, abs_in, mode, title, subtitle, do_green):
             work_path = abs_in
-            mime = 'image/gif' if abs_in.lower().endswith('.gif') else 'image/png'
-            passthrough = abs_in.lower().endswith('.gif') and mode == 'avatar'
+            mime = 'image/png'
+            passthrough = False
             w = h = 0
-            if do_green:
-                work_path, mime, passthrough = remove_green_screen(abs_in, tmp_dir)
-            if passthrough:
-                w, h = get_gif_dimensions(work_path)
+            anim = None
+            if mode == 'avatar' and abs_in.lower().endswith('.gif'):
+                work_path, mime, w, h, anim = convert_gif_to_sprite_sheet(abs_in, tmp_dir, do_green)
+                passthrough = True
+            elif do_green:
+                work_path = remove_green_static(abs_in, tmp_dir)
+
             idx = len(items)
             return {
                 'id': cid,
@@ -378,6 +414,7 @@ def main():
                 'rawPassthrough': passthrough,
                 'width': w,
                 'height': h,
+                'anim': anim,
                 'title': title,
                 'subtitle': subtitle,
                 'savePreviewPng': args.save_preview
@@ -390,12 +427,11 @@ def main():
             cid = args.id or os.path.splitext(os.path.basename(abs_in))[0].lower().replace(' ', '_')
             items.append(build_item(cid, abs_in, args.mode, args.title or cid.replace('_', ' ').title(), args.subtitle, args.remove_green))
         else:
-            avatar_gif = os.path.join(ROOT_DIR, 'assets_private', 'birder_avatar.gif')
-            avatar_png = os.path.join(ROOT_DIR, 'assets_private', 'birder_avatar.png')
-            avatar_src = avatar_gif if os.path.exists(avatar_gif) else avatar_png
+            gif_files = sorted(f for f in os.listdir(PRIVATE_DIR) if f.lower().endswith('.gif') and '_normalized' not in f.lower()) if os.path.exists(PRIVATE_DIR) else []
+            avatar_src = os.path.join(PRIVATE_DIR, gif_files[0]) if gif_files else os.path.join(PRIVATE_DIR, 'birder_avatar.png')
             if os.path.exists(avatar_src):
-                items.append(build_item('birder_avatar', avatar_src, 'avatar', 'Ritratto Birder', '', args.remove_green))
-            ebn_pdf = os.path.join(ROOT_DIR, 'assets_private', 'tessera_ebn.pdf')
+                items.append(build_item('birder_avatar', avatar_src, 'avatar', 'Ritratto Birder', '', args.remove_green or avatar_src.lower().endswith('.gif')))
+            ebn_pdf = os.path.join(PRIVATE_DIR, 'tessera_ebn.pdf')
             if os.path.exists(ebn_pdf):
                 items.append(build_item('tessera_ebn', ebn_pdf, 'card', 'Tessera EBN Italia', 'Socio Ordinario', False))
 
@@ -414,7 +450,7 @@ def main():
 
             if res.get('rawB64'):
                 os.makedirs(PRIVATE_DIR, exist_ok=True)
-                ext = '.gif' if res.get('mime') == 'image/gif' else '.png'
+                ext = '.webp' if res.get('mime') == 'image/webp' else ('.gif' if res.get('mime') == 'image/gif' else '.png')
                 with open(os.path.join(PRIVATE_DIR, f'{cid}_normalized{ext}'), 'wb') as pf:
                     pf.write(base64.b64decode(res['rawB64']))
 
@@ -425,7 +461,8 @@ def main():
                     'file': rel_file,
                     'mime': res.get('mime', 'image/png'),
                     'width': res['width'],
-                    'height': res['height']
+                    'height': res['height'],
+                    'anim': res.get('anim')
                 }
             else:
                 existing = [c for c in manifest.get('cards', []) if c.get('id') != cid]
@@ -439,7 +476,7 @@ def main():
                 })
                 manifest['cards'] = existing
 
-            print(f"OK: {out_wbcard} ({res['width']}x{res['height']}, {res.get('mime')})")
+            print(f"OK: {out_wbcard} ({res['width']}x{res['height']}, {res.get('mime')}, anim={bool(res.get('anim'))})")
 
         save_manifest(manifest)
         print(f'Manifest aggiornato: {MANIFEST_PATH}')

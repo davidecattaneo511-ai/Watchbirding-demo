@@ -1488,7 +1488,8 @@ const WB_STORAGE_KEYS = {
   XC_KEY: 'wb_xenocanto_api_key',
   PRO_AUDIO: 'wb_pro_audio_only',
   BIRDER_STATS: 'wb_birder_stats_v1',
-  MASTER_MODE: 'wb_master_mode_v1'
+  MASTER_MODE: 'wb_master_mode_v1',
+  BIRDNET_URL: 'wb_birdnet_go_url'
 };
 
 /**
@@ -1500,6 +1501,10 @@ const state = {
   activeView: 'live',        // 'live' | 'dex'
   layoutMode: 'size',        // 'size' | 'family'
   isLive: true,
+  birdnetUrl: '',
+  birdnetConnected: false,
+  birdnetConnecting: false,
+  birdnetLastError: '',
   useLocalStickers: false,
   localStickerPath: './stickers/',
   huashuCdn: 'https://cdn.jsdelivr.net/gh/alchaincyf/huashu-bird-sticker@main/',
