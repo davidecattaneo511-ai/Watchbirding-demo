@@ -2450,6 +2450,18 @@ async function verifyXenoCantoKey(xcKey) {
   }
 }
 
+async function fetchJsonWithTimeout(url, timeoutMs = 3500) {
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+    const data = await res.json().catch(() => null);
+    return { ok: res.ok, status: res.status, data };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
   const proOnly = opts.proOnly !== undefined ? Boolean(opts.proOnly) : state.proAudioOnly;
   const rawSci = typeof spOrSci === 'string' ? spOrSci : (spOrSci?.sci || '');
@@ -2480,110 +2492,105 @@ async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
     return 0;
   };
 
-  // 1) Xeno-Canto API v3 (sintassi ufficiale: gen:<Genere> sp:<epitheto> q:A &page=1&key=...)
   const xcKey = (localStorage.getItem(WB_STORAGE_KEYS.XC_KEY) || '').trim();
-  if (xcKey) {
+
+  const queryXcVariant = async (sciName) => {
+    if (!xcKey || !sciName) return;
+    const parts = sciName.trim().split(/\s+/);
+    if (parts.length < 2) return;
+    const [gen, spEp] = parts;
     state.lastXcError = '';
-    const fetchXcQuery = async (qStr) => {
-      const xcUrl = `https://xeno-canto.org/api/3/recordings?query=${encodeURIComponent(qStr)}&page=1&key=${encodeURIComponent(xcKey)}`;
-      const res = await fetch(xcUrl);
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        state.lastXcError = errJson?.message || `Xeno-Canto HTTP ${res.status}`;
+    const qStr = proOnly ? `gen:${gen} sp:${spEp} q:A` : `gen:${gen} sp:${spEp}`;
+    const fetchOne = async (q) => {
+      const xcUrl = `https://xeno-canto.org/api/3/recordings?query=${encodeURIComponent(q)}&per_page=10&page=1&key=${encodeURIComponent(xcKey)}`;
+      const { ok, status, data } = await fetchJsonWithTimeout(xcUrl, 3800);
+      if (!ok) {
+        state.lastXcError = data?.message || `Xeno-Canto HTTP ${status}`;
         return [];
       }
-      const data = await res.json();
-      return Array.isArray(data.recordings) ? data.recordings : [];
+      return Array.isArray(data?.recordings) ? data.recordings : [];
     };
 
-    for (const sciName of variants) {
-      const parts = sciName.trim().split(/\s+/);
-      if (parts.length < 2) continue;
-      const [gen, spEp] = parts;
-      try {
-        const qList = proOnly
-          ? [`gen:${gen} sp:${spEp} q:A`, `gen:${gen} sp:${spEp} q:B`]
-          : [`gen:${gen} sp:${spEp}`];
-
-        let recs = [];
-        for (const qStr of qList) {
-          recs = await fetchXcQuery(qStr);
-          if (recs.length > 0 || state.lastXcError) break;
-        }
-
-        recs.forEach(r => {
-          const fname = String(r['file-name'] || '');
-          const extBonus = getAudioExtScore(fname);
-          if (extBonus <= -500) return; // Formato non riproducibile su iOS Safari (.ogg/.flac/.opus)
-
-          let fallbackUrl = r.file || '';
-          if (fallbackUrl.startsWith('//')) fallbackUrl = 'https:' + fallbackUrl;
-          const directUrl = extractXenoCantoDirectUrl(r);
-          // Su iOS /download spesso non espone Accept-Ranges/Content-Length o serve WAV pesanti: preferiamo l'URL diretto .mp3/.m4a
-          const urls = [directUrl, fallbackUrl].filter(u => u && /^https?:\/\//i.test(u));
-          if (!urls.length) return;
-
-          const qRating = String(r.q || '').toUpperCase();
-          const qBonus = qRating === 'A' ? 140 : (qRating === 'B' ? 105 : 60);
-          const bgList = Array.isArray(r.also) ? r.also.filter(Boolean) : [];
-          const bgPenalty = bgList.length > 0 ? Math.min(28, bgList.length * 8) : 12;
-          const typeBonus = /song|call/i.test(r.type || '') ? 8 : 0;
-          const euBonus = /italy|france|spain|germany|switzerland|austria|united kingdom|netherlands|sweden|norway|poland|greece|hungary|portugal/i.test(r.cnt || '') ? 10 : 0;
-          const score = qBonus + typeBonus + euBonus + extBonus - bgPenalty;
-          const source = `Xeno-Canto ${qRating ? `[${qRating}] ` : ''}· ${r.rec || 'Pro'}`;
-
-          urls.forEach((u, i) => {
-            addXcCand({
-              url: u,
-              score: score - i * 4,
-              isPro: qRating === 'A' || qRating === 'B',
-              source
-            });
-          });
-        });
-        if (xcCandidates.length >= 4 || state.lastXcError) break;
-      } catch (err) {
-        state.lastXcError = err?.message || 'Errore rete/CORS Xeno-Canto';
+    try {
+      let recs = await fetchOne(qStr);
+      if (!recs.length && proOnly && !state.lastXcError) {
+        recs = await fetchOne(`gen:${gen} sp:${spEp}`);
       }
-    }
-  }
+      recs.forEach(r => {
+        const fname = String(r['file-name'] || '');
+        const extBonus = getAudioExtScore(fname);
+        if (extBonus <= -500) return;
 
-  // 2) iNaturalist con filtro Research Grade + ordinamento per voti + scoring pulizia audio
-  const queryInat = async (researchOnly) => {
-    for (const sciName of variants) {
-      try {
-        const qGrade = researchOnly ? '&quality_grade=research&captive=false' : '';
-        const url = `https://api.inaturalist.org/v1/observations?taxon_name=${encodeURIComponent(sciName)}&sounds=true${qGrade}&per_page=18&order_by=votes&order=desc`;
-        const res = await fetch(url);
-        if (!res.ok) continue;
-        const json = await res.json();
-        const results = Array.isArray(json.results) ? json.results : [];
-        for (const obs of results) {
-          const sounds = Array.isArray(obs.sounds) ? obs.sounds : [];
-          for (const snd of sounds) {
-            const fileUrl = snd.file_url;
-            if (!fileUrl || !/^https?:\/\//i.test(fileUrl)) continue;
-            if (isAppleWebKit && /\.(ogg|oga|flac|opus)(\?|$)/i.test(fileUrl)) continue;
-            const sc = scoreInatAudioObservation(obs, snd);
-            const faves = Number(obs.faves_count) || 0;
-            const gradeBadge = obs.quality_grade === 'research' ? 'RG' : 'ID?';
-            const faveBadge = faves > 0 ? ` ★${faves}` : '';
-            const who = obs.user && obs.user.login ? `@${obs.user.login}` : 'iNaturalist';
-            addInatCand({
-              url: fileUrl,
-              score: sc,
-              isPro: obs.quality_grade === 'research' && sc >= 65,
-              source: `iNat (${gradeBadge}${faveBadge}) · ${who}`
-            });
-          }
-        }
-      } catch (_) {}
+        let fallbackUrl = r.file || '';
+        if (fallbackUrl.startsWith('//')) fallbackUrl = 'https:' + fallbackUrl;
+        const directUrl = extractXenoCantoDirectUrl(r);
+        // Un solo URL per registrazione (evita di restare bloccati due volte sullo stesso file lento)
+        const bestUrl = (directUrl && /^https?:\/\//i.test(directUrl))
+          ? directUrl
+          : (/^https?:\/\//i.test(fallbackUrl) ? fallbackUrl : '');
+        if (!bestUrl) return;
+
+        const qRating = String(r.q || '').toUpperCase();
+        const qBonus = qRating === 'A' ? 140 : (qRating === 'B' ? 105 : 60);
+        const bgList = Array.isArray(r.also) ? r.also.filter(Boolean) : [];
+        const bgPenalty = bgList.length > 0 ? Math.min(28, bgList.length * 8) : 12;
+        const typeBonus = /song|call/i.test(r.type || '') ? 8 : 0;
+        const euBonus = /italy|france|spain|germany|switzerland|austria|united kingdom|netherlands|sweden|norway|poland|greece|hungary|portugal/i.test(r.cnt || '') ? 10 : 0;
+        const score = qBonus + typeBonus + euBonus + extBonus - bgPenalty;
+        const source = `Xeno-Canto ${qRating ? `[${qRating}] ` : ''}· ${r.rec || 'Pro'}`;
+        addXcCand({ url: bestUrl, score, isPro: qRating === 'A' || qRating === 'B', source });
+      });
+    } catch (err) {
+      state.lastXcError = err?.message || 'Timeout/CORS Xeno-Canto';
     }
   };
 
-  await queryInat(true);
-  if (inatCandidates.length < 2) {
-    await queryInat(false);
+  const queryInatVariant = async (sciName, researchOnly) => {
+    if (!sciName) return;
+    try {
+      const qGrade = researchOnly ? '&quality_grade=research&captive=false' : '';
+      const url = `https://api.inaturalist.org/v1/observations?taxon_name=${encodeURIComponent(sciName)}&sounds=true${qGrade}&per_page=8&order_by=votes&order=desc`;
+      const { ok, data } = await fetchJsonWithTimeout(url, 3500);
+      if (!ok || !data) return;
+      const results = Array.isArray(data.results) ? data.results : [];
+      for (const obs of results) {
+        const sounds = Array.isArray(obs.sounds) ? obs.sounds : [];
+        for (const snd of sounds) {
+          const fileUrl = snd.file_url;
+          if (!fileUrl || !/^https?:\/\//i.test(fileUrl)) continue;
+          if (isAppleWebKit && /\.(ogg|oga|flac|opus)(\?|$)/i.test(fileUrl)) continue;
+          const sc = scoreInatAudioObservation(obs, snd);
+          const faves = Number(obs.faves_count) || 0;
+          const gradeBadge = obs.quality_grade === 'research' ? 'RG' : 'ID?';
+          const faveBadge = faves > 0 ? ` ★${faves}` : '';
+          const who = obs.user && obs.user.login ? `@${obs.user.login}` : 'iNaturalist';
+          addInatCand({
+            url: fileUrl,
+            score: sc,
+            isPro: obs.quality_grade === 'research' && sc >= 65,
+            source: `iNat (${gradeBadge}${faveBadge}) · ${who}`
+          });
+        }
+      }
+    } catch (_) {}
+  };
+
+  // Primo passaggio in PARALLELO: XC (se chiave presente) + iNaturalist Research Grade sul nome primario
+  const primaryTasks = [queryInatVariant(variants[0], true)];
+  if (xcKey) primaryTasks.push(queryXcVariant(variants[0]));
+  await Promise.all(primaryTasks);
+
+  // Fallback parallelo su sinonimi / grado non-RG solo se non abbiamo trovato quasi nulla
+  if (xcCandidates.length + inatCandidates.length < 2) {
+    const fallbackTasks = [];
+    if (variants[1]) {
+      fallbackTasks.push(queryInatVariant(variants[1], true));
+      if (xcKey) fallbackTasks.push(queryXcVariant(variants[1]));
+    }
+    if (inatCandidates.length === 0) {
+      fallbackTasks.push(queryInatVariant(variants[0], false));
+    }
+    if (fallbackTasks.length) await Promise.all(fallbackTasks);
   }
 
   xcCandidates.sort((a, b) => b.score - a.score);
@@ -2593,8 +2600,7 @@ async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
   const inatClean = proOnly ? inatCandidates.filter(c => c.score >= 55) : inatCandidates;
   const inatPool = inatClean.length > 0 ? inatClean : inatCandidates;
 
-  // Garantisci sempre candidati iNaturalist in coda a Xeno-Canto così il fallback funziona in ogni caso
-  const xcTop = (xcFiltered.length > 0 || !proOnly ? xcFiltered : xcCandidates).slice(0, 4);
-  const inatTop = inatPool.slice(0, 5);
-  return [...xcTop, ...inatTop].slice(0, 8);
+  const xcTop = (xcFiltered.length > 0 || !proOnly ? xcFiltered : xcCandidates).slice(0, 2);
+  const inatTop = inatPool.slice(0, 3);
+  return [...xcTop, ...inatTop].slice(0, 5);
 }

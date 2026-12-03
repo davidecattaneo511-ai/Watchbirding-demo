@@ -119,6 +119,8 @@ function stopBirdCry() {
   birdCryAudio.onended = null;
   birdCryAudio.onerror = null;
   birdCryAudio.onplaying = null;
+  birdCryAudio.onloadeddata = null;
+  birdCryAudio.oncanplay = null;
   try {
     birdCryAudio.pause();
     birdCryAudio.currentTime = 0;
@@ -178,8 +180,15 @@ function tryPlayCandidateAt(index, token, sp) {
     tryPlayCandidateAt(index + 1, token, sp);
   };
 
-  // Se uno stream (es. Xeno-Canto /download o WAV pesante su iOS) resta bloccato oltre 6s, passa al prossimo candidato (es. iNaturalist)
-  cryStallTimer = setTimeout(advanceNext, 6000);
+  // Se uno stream (es. Xeno-Canto lento o WAV pesante) resta bloccato oltre 2.8s senza iniziare a bufferizzare, passa subito al prossimo (es. iNaturalist)
+  cryStallTimer = setTimeout(advanceNext, 2800);
+
+  birdCryAudio.onloadeddata = () => {
+    clearTimeout(cryStallTimer);
+  };
+  birdCryAudio.oncanplay = () => {
+    clearTimeout(cryStallTimer);
+  };
 
   birdCryAudio.onplaying = () => {
     clearTimeout(cryStallTimer);

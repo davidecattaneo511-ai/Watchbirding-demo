@@ -128,10 +128,10 @@ pause
 $batAll = @"
 @echo off
 start "MediaMTX RTSP" cmd /k ""$InstallDir\avvia_mediamtx.bat""
-timeout /t 1 /nobreak >nul
-start "BirdNET-Go Locale" cmd /k ""$InstallDir\avvia_birdnet_go.bat""
 timeout /t 2 /nobreak >nul
 start "WatchBirding Bridge" cmd /k ""$InstallDir\avvia_bridge_watchbirding.bat""
+timeout /t 3 /nobreak >nul
+start "BirdNET-Go Locale" cmd /k ""$InstallDir\avvia_birdnet_go.bat""
 timeout /t 1 /nobreak >nul
 start "Tunnel HTTPS iPhone" cmd /k ""$InstallDir\avvia_tunnel_https.bat""
 "@

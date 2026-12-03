@@ -107,6 +107,10 @@ class PhoneAudioRtspFeeder:
             self._proc = None
             return False
 
+    def start(self) -> None:
+        if self.enabled:
+            self._ensure_loop()
+
     def _ensure_loop(self) -> None:
         if self._running:
             return
@@ -382,6 +386,7 @@ def main() -> int:
     BirdNetBridgeHandler.birdnet_upstream = args.birdnet.rstrip("/")
     BirdNetBridgeHandler.web_root = os.path.abspath(args.web_root)
     feeder = PhoneAudioRtspFeeder(args.rtsp, enabled=not args.no_rtsp)
+    feeder.start()
     BirdNetBridgeHandler.audio_feeder = feeder
 
     lan_ip = get_lan_ip()
