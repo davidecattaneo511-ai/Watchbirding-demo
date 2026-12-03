@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="./css/nav.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/radio.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/radar.css?v=20261203-7" />
+  <link rel="stylesheet" href="./css/migrazioni.css?v=20261203-8" />
   <link rel="stylesheet" href="./css/map.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/squadra.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/medaglie.css?v=20261203-1" />
@@ -940,6 +941,54 @@
   </div>
 </section>
 
+<section id="wbViewMigrazioni" class="wb-extra-view">
+  <div class="wb-card-panel wb-mig-shell">
+    <div class="wb-mig-head">
+      <div>
+        <h2 style="font-size:18px;font-weight:800;margin:0;">Migrazioni & Mese</h2>
+        <div id="wbMigStatus" class="wb-mig-sub">Analisi corridoi migratori & presenze stagionali...</div>
+      </div>
+      <div class="wb-mig-controls">
+        <button id="wbMigMissingBtn" type="button" class="wb-mig-pill">★ Solo mancanti</button>
+        <button id="wbMigRefreshBtn" type="button" class="wb-mig-pill">↻ Aggiorna</button>
+      </div>
+    </div>
+
+    <div id="wbMigMonthsBar" class="wb-mig-months" role="tablist" aria-label="Mese dell'anno"></div>
+
+    <div class="wb-mig-map-card">
+      <div class="wb-mig-map-top">
+        <span id="wbMigPhaseTitle" class="wb-mig-phase-title">Corridoi Migratori</span>
+        <span id="wbMigPhaseBadge" class="wb-mig-phase-badge">Stagione</span>
+      </div>
+      <canvas id="wbMigMapCanvas" width="640" height="380" aria-label="Mappa animata rotte migratorie"></canvas>
+      <div id="wbMigRoutesRow" class="wb-mig-routes-row"></div>
+    </div>
+
+    <div class="wb-mig-wave-card">
+      <div class="wb-mig-wave-head">
+        <span class="wb-mig-sec-title">Flusso Migratorio Annuale (Italia)</span>
+        <div class="wb-mig-legend">
+          <span><span class="wb-mig-dot" style="background:currentColor;"></span>Passo</span>
+          <span><span class="wb-mig-dot" style="background:#2563eb;"></span>Svernanti</span>
+          <span><span class="wb-mig-dot" style="background:#059669;"></span>Estivanti</span>
+        </div>
+      </div>
+      <canvas id="wbMigWaveCanvas" width="640" height="112" aria-label="Grafico annuale flussi migratori"></canvas>
+    </div>
+
+    <div class="wb-mig-sec-head">
+      <div class="wb-mig-controls">
+        <button id="wbMigTabLocalBtn" type="button" class="wb-mig-pill active">Migranti in zona ora</button>
+        <button id="wbMigTabItalyBtn" type="button" class="wb-mig-pill">Solo questo mese (Italia)</button>
+      </div>
+      <span id="wbMigListCount" class="wb-mig-sub">0 specie</span>
+    </div>
+    <div id="wbMigListHint" class="wb-mig-sub" style="margin-top:-8px;"></div>
+    <div id="wbMigGrid" class="wb-mig-grid"></div>
+  </div>
+</section>
+
 <section id="wbViewRadio" class="wb-extra-view">
   <div class="wb-card-panel wb-radio-shell">
     <div class="wb-radio-screen">
@@ -1272,11 +1321,12 @@
 
   <!-- ==================== MODULI APPLICAZIONE (ORDINE DIPENDENZE) ==================== -->
   <script src="./js/core.js?v=20261203-6"></script>
-  <script src="./js/birddex.js?v=20261203-6"></script>
+  <script src="./js/birddex.js?v=20261203-8"></script>
   <script src="./js/scanner.js?v=20261203-2"></script>
-  <script src="./js/nav.js?v=20261203-2"></script>
+  <script src="./js/nav.js?v=20261203-8"></script>
   <script src="./js/radio.js?v=20261203-2"></script>
   <script src="./js/radar.js?v=20261203-7"></script>
+  <script src="./js/migrazioni.js?v=20261203-8"></script>
   <script src="./js/map.js?v=20261203-2"></script>
   <script src="./js/squadra.js?v=20261203-2"></script>
   <script src="./js/medaglie.js?v=20261203-2"></script>

@@ -17,6 +17,7 @@
   const mainEl = document.querySelector('main');
   const EXTRA_VIEW_IDS = {
     radar: 'wbViewRadar',
+    migrazioni: 'wbViewMigrazioni',
     radio: 'wbViewRadio',
     mappa: 'wbViewMappa',
     squadra: 'wbViewSquadra',
@@ -122,15 +123,16 @@
   const navBar = document.createElement('nav');
   navBar.className = 'wb-nav-scroll';
   const tabs = [
-    { id: 'sonar',   label: 'Sonar' },
-    { id: 'birddex', label: 'BirdDex' },
-    { id: 'radar',   label: 'Radar' },
-    { id: 'scanner', label: 'Scanner' },
-    { id: 'radio',   label: 'Radio' },
-    { id: 'mappa',   label: 'Mappa' },
-    { id: 'squadra', label: 'Squadra' },
-    { id: 'medaglie', label: 'Medaglie' },
-    { id: 'schede',  label: 'Schede' }
+    { id: 'sonar',      label: 'Sonar' },
+    { id: 'birddex',    label: 'BirdDex' },
+    { id: 'radar',      label: 'Radar' },
+    { id: 'migrazioni', label: 'Migrazioni' },
+    { id: 'scanner',    label: 'Scanner' },
+    { id: 'radio',      label: 'Radio' },
+    { id: 'mappa',      label: 'Mappa' },
+    { id: 'squadra',    label: 'Squadra' },
+    { id: 'medaglie',   label: 'Medaglie' },
+    { id: 'schede',     label: 'Schede' }
   ];
 
   function updateHeaderHeightVar() {

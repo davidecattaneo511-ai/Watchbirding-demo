@@ -131,17 +131,66 @@ function stopBirdCry() {
   updateCryPlayerUI('Verso specie', 'Tocca ▶ per ascoltare il richiamo', false);
 }
 
+const CRY_CACHE_LS_KEY = 'wb_cry_cache_v2';
+const CRY_CACHE_TTL_MS = 7 * 24 * 3600 * 1000;
+
+function readPersistentCryCache(cacheKey) {
+  try {
+    const raw = localStorage.getItem(CRY_CACHE_LS_KEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    const entry = obj && obj[cacheKey];
+    if (entry && Array.isArray(entry.c) && (Date.now() - Number(entry.t || 0)) < CRY_CACHE_TTL_MS) {
+      return entry.c;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function writePersistentCryCache(cacheKey, candidates) {
+  if (!candidates || !candidates.length) return;
+  try {
+    const raw = localStorage.getItem(CRY_CACHE_LS_KEY);
+    const obj = raw ? JSON.parse(raw) : {};
+    const keys = Object.keys(obj);
+    if (keys.length > 120) {
+      keys.sort((a, b) => (obj[a]?.t || 0) - (obj[b]?.t || 0)).slice(0, 30).forEach(k => delete obj[k]);
+    }
+    obj[cacheKey] = { t: Date.now(), c: candidates.slice(0, 5) };
+    localStorage.setItem(CRY_CACHE_LS_KEY, JSON.stringify(obj));
+  } catch (_) {}
+}
+
 async function fetchCryCandidates(sp, onQuickBatch = null) {
   if (!sp || !sp.sci) return [];
-  const cacheKey = `${sp.sci.toLowerCase()}|${state.proAudioOnly ? 'pro' : 'all'}`;
+  const hasXcKey = Boolean((localStorage.getItem(WB_STORAGE_KEYS.XC_KEY) || '').trim());
+  const cacheKey = `${sp.sci.toLowerCase()}|${state.proAudioOnly ? 'pro' : 'all'}|${hasXcKey ? 'xc' : 'in'}`;
   if (cryCache.has(cacheKey)) return cryCache.get(cacheKey);
+
+  const persisted = readPersistentCryCache(cacheKey);
+  if (persisted && persisted.length) {
+    cryCache.set(cacheKey, persisted);
+    return persisted;
+  }
 
   const candidates = await fetchBestBirdAudioCandidates(sp, {
     proOnly: state.proAudioOnly,
-    onQuickBatch
+    onQuickBatch: (quickList) => {
+      if (quickList && quickList.length) writePersistentCryCache(cacheKey, quickList);
+      if (typeof onQuickBatch === 'function') onQuickBatch(quickList);
+    }
   });
   cryCache.set(cacheKey, candidates);
+  writePersistentCryCache(cacheKey, candidates);
   return candidates;
+}
+
+function prefetchBirdCryMeta(sp) {
+  if (!sp || !sp.sci) return;
+  const hasXcKey = Boolean((localStorage.getItem(WB_STORAGE_KEYS.XC_KEY) || '').trim());
+  const cacheKey = `${sp.sci.toLowerCase()}|${state.proAudioOnly ? 'pro' : 'all'}|${hasXcKey ? 'xc' : 'in'}`;
+  if (cryCache.has(cacheKey) || readPersistentCryCache(cacheKey)) return;
+  fetchCryCandidates(sp).catch(() => {});
 }
 
 function syncCryFilterUI() {
@@ -2004,6 +2053,14 @@ function selectDexSpeciesAt(idx, debounceAudio = false) {
       playDexVoice(sp);
     }
   }
+
+  // Pre-carica silenziosamente in background i metadati audio della specie successiva per scorrimento istantaneo
+  const nextSp = state.dexNavList[(wrappedIdx + 1) % total];
+  if (nextSp && nextSp.code !== sp.code) {
+    setTimeout(() => {
+      if (state.activeSheetCode === sp.code) prefetchBirdCryMeta(nextSp);
+    }, 500);
+  }
 }
 
 function stepDexSpecies(delta, debounceAudio = true) {
@@ -2653,6 +2710,7 @@ function bindEvents() {
       else localStorage.removeItem(WB_STORAGE_KEYS.XC_KEY);
     } catch (e) {}
     cryCache.clear();
+    try { localStorage.removeItem(CRY_CACHE_LS_KEY); } catch (e) {}
     if (!clean) {
       if (statusEl) {
         statusEl.textContent = 'Chiave Xeno-Canto rimossa.';
