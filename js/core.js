@@ -2500,22 +2500,16 @@ async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
     if (parts.length < 2) return;
     const [gen, spEp] = parts;
     state.lastXcError = '';
-    const qStr = proOnly ? `gen:${gen} sp:${spEp} q:A` : `gen:${gen} sp:${spEp}`;
-    const fetchOne = async (q) => {
-      const xcUrl = `https://xeno-canto.org/api/3/recordings?query=${encodeURIComponent(q)}&per_page=10&page=1&key=${encodeURIComponent(xcKey)}`;
-      const { ok, status, data } = await fetchJsonWithTimeout(xcUrl, 3800);
-      if (!ok) {
-        state.lastXcError = data?.message || `Xeno-Canto HTTP ${status}`;
-        return [];
-      }
-      return Array.isArray(data?.recordings) ? data.recordings : [];
-    };
+    // Una sola chiamata API (niente doppia attesa q:A -> fallback): ordiniamo localmente q:A in cima
+    const xcUrl = `https://xeno-canto.org/api/3/recordings?query=${encodeURIComponent(`gen:${gen} sp:${spEp}`)}&per_page=15&page=1&key=${encodeURIComponent(xcKey)}`;
 
     try {
-      let recs = await fetchOne(qStr);
-      if (!recs.length && proOnly && !state.lastXcError) {
-        recs = await fetchOne(`gen:${gen} sp:${spEp}`);
+      const { ok, status, data } = await fetchJsonWithTimeout(xcUrl, 4500);
+      if (!ok) {
+        state.lastXcError = data?.message || `Xeno-Canto HTTP ${status}`;
+        return;
       }
+      const recs = Array.isArray(data?.recordings) ? data.recordings : [];
       recs.forEach(r => {
         const fname = String(r['file-name'] || '');
         const extBonus = getAudioExtScore(fname);
@@ -2524,11 +2518,10 @@ async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
         let fallbackUrl = r.file || '';
         if (fallbackUrl.startsWith('//')) fallbackUrl = 'https:' + fallbackUrl;
         const directUrl = extractXenoCantoDirectUrl(r);
-        // Un solo URL per registrazione (evita di restare bloccati due volte sullo stesso file lento)
-        const bestUrl = (directUrl && /^https?:\/\//i.test(directUrl))
+        const primaryUrl = (directUrl && /^https?:\/\//i.test(directUrl))
           ? directUrl
           : (/^https?:\/\//i.test(fallbackUrl) ? fallbackUrl : '');
-        if (!bestUrl) return;
+        if (!primaryUrl) return;
 
         // Penalizza file molto lunghi (lenti da scaricare su mobile) e premia clip brevi e puliti (5s-45s)
         const lenParts = String(r.length || '').trim().split(':').map(Number);
@@ -2545,7 +2538,11 @@ async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
         const euBonus = /italy|france|spain|germany|switzerland|austria|united kingdom|netherlands|sweden|norway|poland|greece|hungary|portugal/i.test(r.cnt || '') ? 10 : 0;
         const score = qBonus + typeBonus + euBonus + extBonus + durBonus - bgPenalty;
         const source = `Xeno-Canto ${qRating ? `[${qRating}] ` : ''}· ${r.rec || 'Pro'}`;
-        addXcCand({ url: bestUrl, score, isPro: qRating === 'A' || qRating === 'B', source });
+        addXcCand({ url: primaryUrl, score, isPro: qRating === 'A' || qRating === 'B', source });
+        // Riserva /download sotto i diretti nel caso il path FFT fosse diverso
+        if (directUrl && fallbackUrl && fallbackUrl !== directUrl && /^https?:\/\//i.test(fallbackUrl)) {
+          addXcCand({ url: fallbackUrl, score: score - 35, isPro: qRating === 'A' || qRating === 'B', source });
+        }
       });
     } catch (err) {
       state.lastXcError = err?.message || 'Timeout/CORS Xeno-Canto';
@@ -2585,43 +2582,55 @@ async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
   const buildRankedList = () => {
     const xcSorted = xcCandidates.slice().sort((a, b) => b.score - a.score);
     const inatSorted = inatCandidates.slice().sort((a, b) => b.score - a.score);
-    const xcFiltered = proOnly ? xcSorted.filter(c => c.score >= 55) : xcSorted;
+    const xcFiltered = proOnly ? xcSorted.filter(c => c.isPro || c.score >= 55) : xcSorted;
     const inatClean = proOnly ? inatSorted.filter(c => c.score >= 55) : inatSorted;
     const inatPool = inatClean.length > 0 ? inatClean : inatSorted;
-    const xcTop = (xcFiltered.length > 0 || !proOnly ? xcFiltered : xcSorted).slice(0, 2);
+    const xcTop = (xcFiltered.length > 0 ? xcFiltered : xcSorted).slice(0, 3);
     const inatTop = inatPool.slice(0, 3);
-    return [...xcTop, ...inatTop].slice(0, 5);
+    // Priorità assoluta a Xeno-Canto quando disponibile; iNaturalist resta in coda come fallback
+    return [...xcTop, ...inatTop].slice(0, 6);
   };
 
   const onQuickBatch = typeof opts.onQuickBatch === 'function' ? opts.onQuickBatch : null;
   let quickFired = false;
-  const emitQuickIfReady = () => {
-    if (!onQuickBatch || quickFired) return;
-    const ranked = buildRankedList();
-    if (ranked.length > 0) {
-      quickFired = true;
-      onQuickBatch(ranked);
-    }
+  const emitQuickList = (list) => {
+    if (!onQuickBatch || quickFired || !list.length) return;
+    quickFired = true;
+    onQuickBatch(list);
   };
 
-  // Avvia XC (se presente) + iNaturalist RG in parallelo: appena UNO dei due risponde con audio, emette subito!
-  const primaryTasks = [
-    queryInatVariant(variants[0], true).then(() => { emitQuickIfReady(); })
-  ];
+  // Xeno-Canto ha sempre priorità quando c'è una chiave XC:
+  // lancia entrambi in parallelo ma NON avvia iNaturalist finché Xeno-Canto non ha finito con 0 risultati.
   if (xcKey) {
-    primaryTasks.push(queryXcVariant(variants[0]).then(() => { emitQuickIfReady(); }));
+    let xcDone = false;
+    const inatTask = queryInatVariant(variants[0], true).then(() => {
+      if (xcDone && xcCandidates.length === 0 && inatCandidates.length > 0) {
+        emitQuickList(buildRankedList());
+      }
+    });
+    const xcTask = queryXcVariant(variants[0]).then(() => {
+      xcDone = true;
+      if (xcCandidates.length > 0) {
+        emitQuickList(buildRankedList());
+      } else if (inatCandidates.length > 0) {
+        emitQuickList(buildRankedList());
+      }
+    });
+    await Promise.all([xcTask, inatTask]);
+  } else {
+    await queryInatVariant(variants[0], true);
+    if (inatCandidates.length > 0) emitQuickList(buildRankedList());
   }
-  await Promise.all(primaryTasks);
 
   // Fallback parallelo su sinonimi / grado non-RG solo se non abbiamo trovato quasi nulla
   if (xcCandidates.length + inatCandidates.length < 2) {
     const fallbackTasks = [];
     if (variants[1]) {
-      fallbackTasks.push(queryInatVariant(variants[1], true).then(() => { emitQuickIfReady(); }));
-      if (xcKey) fallbackTasks.push(queryXcVariant(variants[1]).then(() => { emitQuickIfReady(); }));
+      fallbackTasks.push(queryInatVariant(variants[1], true));
+      if (xcKey) fallbackTasks.push(queryXcVariant(variants[1]));
     }
     if (inatCandidates.length === 0) {
-      fallbackTasks.push(queryInatVariant(variants[0], false).then(() => { emitQuickIfReady(); }));
+      fallbackTasks.push(queryInatVariant(variants[0], false));
     }
     if (fallbackTasks.length) await Promise.all(fallbackTasks);
   }
