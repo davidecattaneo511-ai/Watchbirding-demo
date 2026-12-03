@@ -239,12 +239,18 @@ class ThreadingHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
 class BirdNetBridgeHandler(http.server.SimpleHTTPRequestHandler):
     birdnet_upstream = "http://127.0.0.1:8080"
     web_root = str(Path(__file__).resolve().parent.parent)
+    xc_audio_dir = r"D:\Download\BirdNET-Go\xc_audio"
     audio_feeder: PhoneAudioRtspFeeder | None = None
 
     def translate_path(self, path: str) -> str:
         clean_path = unquote(urlsplit(path).path)
         clean_path = posixpath.normpath(clean_path)
         parts = [p for p in clean_path.split("/") if p and p not in (".", "..")]
+        if parts and parts[0] == "xc_audio" and self.xc_audio_dir:
+            target = Path(self.xc_audio_dir)
+            for part in parts[1:]:
+                target = target / part
+            return str(target)
         target = Path(self.web_root)
         for part in parts:
             target = target / part
@@ -382,10 +388,12 @@ def main() -> int:
     parser.add_argument("--rtsp", default="rtsp://127.0.0.1:8554/phone", help="URL RTSP verso MediaMTX per microfono telefono")
     parser.add_argument("--no-rtsp", action="store_true", help="Disabilita invio stream RTSP verso ffmpeg")
     parser.add_argument("--web-root", default=str(Path(__file__).resolve().parent.parent), help="Cartella WatchBirding da servire")
+    parser.add_argument("--xc-dir", default=r"D:\Download\BirdNET-Go\xc_audio", help="Cartella locale MP3 Xeno-Canto servita su /xc_audio/")
     args = parser.parse_args()
 
     BirdNetBridgeHandler.birdnet_upstream = args.birdnet.rstrip("/")
     BirdNetBridgeHandler.web_root = os.path.abspath(args.web_root)
+    BirdNetBridgeHandler.xc_audio_dir = args.xc_dir
     feeder = PhoneAudioRtspFeeder(args.rtsp, enabled=not args.no_rtsp)
     feeder.start()
     BirdNetBridgeHandler.audio_feeder = feeder

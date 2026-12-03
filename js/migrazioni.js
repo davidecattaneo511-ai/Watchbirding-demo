@@ -256,9 +256,81 @@
     };
   }
 
+  const MAP_ZOOM = 4;
+  const MAP_WORLD_PX = 256 * Math.pow(2, MAP_ZOOM);
+
+  function lonToWorldPx(lon) {
+    return ((lon + 180) / 360) * MAP_WORLD_PX;
+  }
+
+  function latToWorldPx(lat) {
+    const rad = (lat * Math.PI) / 180;
+    const mercN = Math.log(Math.tan(Math.PI / 4 + rad / 2));
+    return (MAP_WORLD_PX / 2) - (MAP_WORLD_PX * mercN) / (2 * Math.PI);
+  }
+
+  const MAP_BOUNDS_PX = {
+    x0: lonToWorldPx(GEO.minLon),
+    x1: lonToWorldPx(GEO.maxLon),
+    y0: latToWorldPx(GEO.maxLat),
+    y1: latToWorldPx(GEO.minLat)
+  };
+
+  let physBasemapCanvas = null;
+  let physBasemapPromise = null;
+
+  function loadPhysicalBasemap() {
+    if (physBasemapCanvas) return Promise.resolve(physBasemapCanvas);
+    if (physBasemapPromise) return physBasemapPromise;
+
+    const minTx = Math.floor(MAP_BOUNDS_PX.x0 / 256);
+    const maxTx = Math.floor(MAP_BOUNDS_PX.x1 / 256);
+    const minTy = Math.floor(MAP_BOUNDS_PX.y0 / 256);
+    const maxTy = Math.floor(MAP_BOUNDS_PX.y1 / 256);
+    const cols = maxTx - minTx + 1;
+    const rows = maxTy - minTy + 1;
+
+    const loadTile = (url) => new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      const timer = setTimeout(() => resolve(null), 5000);
+      img.onload = () => { clearTimeout(timer); resolve(img); };
+      img.onerror = () => { clearTimeout(timer); resolve(null); };
+      img.src = url;
+    });
+
+    const jobs = [];
+    for (let ty = minTy; ty <= maxTy; ty++) {
+      for (let tx = minTx; tx <= maxTx; tx++) {
+        const url = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Physical_Map/MapServer/tile/${MAP_ZOOM}/${ty}/${tx}`;
+        jobs.push(loadTile(url).then(img => ({ img, dx: tx - minTx, dy: ty - minTy })));
+      }
+    }
+
+    physBasemapPromise = Promise.all(jobs).then((items) => {
+      const ok = items.filter(it => it.img).length;
+      if (!ok) return null;
+      const off = document.createElement('canvas');
+      off.width = cols * 256;
+      off.height = rows * 256;
+      const octx = off.getContext('2d');
+      items.forEach(({ img, dx, dy }) => {
+        if (img) octx.drawImage(img, dx * 256, dy * 256, 256, 256);
+      });
+      physBasemapCanvas = {
+        canvas: off,
+        originX: minTx * 256,
+        originY: minTy * 256
+      };
+      return physBasemapCanvas;
+    }).catch(() => null);
+
+    return physBasemapPromise;
+  }
+
   function geoToCanvas(lat, lon, w, h) {
-    const x = ((lon - GEO.minLon) / (GEO.maxLon - GEO.minLon)) * w;
-    const y = (1 - (lat - GEO.minLat) / (GEO.maxLat - GEO.minLat)) * h;
+    const x = ((lonToWorldPx(lon) - MAP_BOUNDS_PX.x0) / (MAP_BOUNDS_PX.x1 - MAP_BOUNDS_PX.x0)) * w;
+    const y = ((latToWorldPx(lat) - MAP_BOUNDS_PX.y0) / (MAP_BOUNDS_PX.y1 - MAP_BOUNDS_PX.y0)) * h;
     return [x, y];
   }
 
@@ -277,12 +349,43 @@
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
     ctx.clearRect(0, 0, w, h);
 
-    // Sfondo mare / griglia meridiano-parallelo discreta
-    ctx.fillStyle = isDark ? '#121211' : '#f4f4f0';
-    ctx.fillRect(0, 0, w, h);
+    if (physBasemapCanvas) {
+      const sx = MAP_BOUNDS_PX.x0 - physBasemapCanvas.originX;
+      const sy = MAP_BOUNDS_PX.y0 - physBasemapCanvas.originY;
+      const sw = MAP_BOUNDS_PX.x1 - MAP_BOUNDS_PX.x0;
+      const sh = MAP_BOUNDS_PX.y1 - MAP_BOUNDS_PX.y0;
+      ctx.save();
+      if (isDark) ctx.filter = 'brightness(0.68) contrast(1.12) saturate(0.92)';
+      ctx.drawImage(physBasemapCanvas.canvas, sx, sy, sw, sh, 0, 0, w, h);
+      ctx.restore();
+      if (isDark) {
+        ctx.fillStyle = 'rgba(12, 12, 11, 0.22)';
+        ctx.fillRect(0, 0, w, h);
+      }
+    } else {
+      loadPhysicalBasemap();
+      // Fallback leggero solo mentre scarica la mappa fisica o offline
+      ctx.fillStyle = isDark ? '#121211' : '#dce8ef';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = isDark ? '#242420' : '#e6e0cc';
+      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(24,24,23,0.18)';
+      ctx.lineWidth = 1.0 * dpr;
+      COAST_POLYS.forEach(poly => {
+        ctx.beginPath();
+        poly.forEach(([lat, lon], idx) => {
+          const [x, y] = geoToCanvas(lat, lon, w, h);
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      });
+    }
 
-    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(24,24,23,0.06)';
-    ctx.lineWidth = dpr;
+    // Griglia meridiano-parallelo discreta sopra il rilievo
+    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(24,24,23,0.08)';
+    ctx.lineWidth = 0.8 * dpr;
     for (let lat = 30; lat <= 55; lat += 5) {
       const [, y] = geoToCanvas(lat, GEO.minLon, w, h);
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
@@ -291,36 +394,6 @@
       const [x] = geoToCanvas(GEO.minLat, lon, w, h);
       ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
     }
-
-    // Terre emerse
-    ctx.fillStyle = isDark ? '#1f1f1d' : '#e6e5df';
-    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(24,24,23,0.18)';
-    ctx.lineWidth = 1.1 * dpr;
-    COAST_POLYS.forEach(poly => {
-      ctx.beginPath();
-      poly.forEach(([lat, lon], idx) => {
-        const [x, y] = geoToCanvas(lat, lon, w, h);
-        if (idx === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    });
-
-    // Arco Alpino tratteggiato
-    ctx.save();
-    ctx.setLineDash([4 * dpr, 4 * dpr]);
-    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.22)' : 'rgba(24,24,23,0.22)';
-    ctx.lineWidth = 1.5 * dpr;
-    ctx.beginPath();
-    ALPS_LINE.forEach(([lat, lon], idx) => {
-      const [x, y] = geoToCanvas(lat, lon, w, h);
-      if (idx === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-    ctx.restore();
 
     const meta = getSeasonMeta(selectedMonth);
     const distances = FLYWAYS.map(fw => ({

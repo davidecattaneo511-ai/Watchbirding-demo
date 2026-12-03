@@ -2462,10 +2462,55 @@ async function fetchJsonWithTimeout(url, timeoutMs = 3500) {
   }
 }
 
+const localXcIndexCache = new Map(); // baseUrl -> { map, loadedAt }
+
+async function loadLocalXcIndex(baseUrl) {
+  const cached = localXcIndexCache.get(baseUrl);
+  if (cached && (Date.now() - cached.loadedAt) < 120000) return cached.map;
+  try {
+    const { ok, data } = await fetchJsonWithTimeout(`${baseUrl}/index.json`, 1500);
+    const out = (ok && data && typeof data === 'object') ? data : null;
+    localXcIndexCache.set(baseUrl, { map: out, loadedAt: Date.now() });
+    return out;
+  } catch (_) {
+    localXcIndexCache.set(baseUrl, { map: null, loadedAt: Date.now() });
+    return null;
+  }
+}
+
+async function resolveLocalXcCandidate(spOrSci) {
+  const spObj = (spOrSci && typeof spOrSci === 'object') ? spOrSci : findSpeciesBySci(String(spOrSci || ''));
+  const code = spObj?.code || '';
+  if (!code) return null;
+
+  const bases = [];
+  if (state.birdnetUrl) bases.push(`${state.birdnetUrl.replace(/\/+$/, '')}/xc_audio`);
+  bases.push('./audio_xc');
+
+  for (const base of bases) {
+    const idxMap = await loadLocalXcIndex(base);
+    const hit = idxMap && idxMap[code];
+    if (hit && hit.file) {
+      return {
+        url: `${base}/${encodeURIComponent(hit.file)}`,
+        score: 300,
+        isPro: true,
+        source: `XC Locale ${hit.q ? `[${hit.q}] ` : ''}· ${hit.rec || 'Offline'}`
+      };
+    }
+  }
+  return null;
+}
+
 async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
   const proOnly = opts.proOnly !== undefined ? Boolean(opts.proOnly) : state.proAudioOnly;
   const rawSci = typeof spOrSci === 'string' ? spOrSci : (spOrSci?.sci || '');
   if (!rawSci) return [];
+
+  const localXcCand = await resolveLocalXcCandidate(spOrSci);
+  if (localXcCand && typeof opts.onQuickBatch === 'function') {
+    opts.onQuickBatch([localXcCand]);
+  }
 
   const variants = getAllSciVariants(rawSci).slice(0, 2);
   const xcCandidates = [];
@@ -2476,6 +2521,7 @@ async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
     seenUrls.add(cand.url);
     xcCandidates.push(cand);
   };
+  if (localXcCand) addXcCand(localXcCand);
   const addInatCand = (cand) => {
     if (!cand?.url || seenUrls.has(cand.url)) return;
     seenUrls.add(cand.url);
