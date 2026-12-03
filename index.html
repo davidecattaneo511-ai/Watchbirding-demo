@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="./css/scanner.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/nav.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/radio.css?v=20261203-1" />
-  <link rel="stylesheet" href="./css/radar.css?v=20261203-1" />
+  <link rel="stylesheet" href="./css/radar.css?v=20261203-7" />
   <link rel="stylesheet" href="./css/map.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/squadra.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/medaglie.css?v=20261203-1" />
@@ -889,8 +889,28 @@
         <div id="wbRadarStatus" class="wb-radar-status">Pronto alla scansione...</div>
       </div>
       <div class="wb-radar-controls">
+        <div class="wb-radar-scope-pills" role="group" aria-label="Modalità Radar">
+          <button id="wbRadarScopeAreaBtn" type="button" class="wb-radar-toggle active">Areale 20 km</button>
+          <button id="wbRadarScopeFocusBtn" type="button" class="wb-radar-toggle">Focus 500 m</button>
+        </div>
         <button id="wbRadarMissingBtn" type="button" class="wb-radar-toggle">★ Solo mancanti</button>
         <button id="wbRadarRefreshBtn" type="button" class="wb-radar-toggle">↻ Scansiona</button>
+      </div>
+    </div>
+
+    <div id="wbRadarFocusCard" class="wb-radar-focus-card hidden">
+      <div class="wb-radar-sat-wrap">
+        <canvas id="wbRadarSatCanvas" width="96" height="96" aria-label="Vista satellitare vicinanze"></canvas>
+        <span class="wb-radar-sat-ring" aria-hidden="true"></span>
+        <span id="wbRadarRadiusBadge" class="wb-radar-sat-badge">500 m</span>
+      </div>
+      <div class="wb-radar-focus-info">
+        <div class="wb-radar-focus-top">
+          <span id="wbRadarEnvTitle" class="wb-radar-env-title">Analisi micro-habitat...</span>
+          <button id="wbRadarRadiusBtn" type="button" class="wb-radar-mini-btn" title="Alterna raggio 250 m / 500 m">Raggio: 500 m ⇄</button>
+        </div>
+        <div id="wbRadarEnvMetrics" class="wb-radar-env-metrics"></div>
+        <div id="wbRadarEnvNote" class="wb-radar-env-note">Incrocio OpenStreetMap + verde satellitare + avvistamenti locali</div>
       </div>
     </div>
 
@@ -1256,7 +1276,7 @@
   <script src="./js/scanner.js?v=20261203-2"></script>
   <script src="./js/nav.js?v=20261203-2"></script>
   <script src="./js/radio.js?v=20261203-2"></script>
-  <script src="./js/radar.js?v=20261203-2"></script>
+  <script src="./js/radar.js?v=20261203-7"></script>
   <script src="./js/map.js?v=20261203-2"></script>
   <script src="./js/squadra.js?v=20261203-2"></script>
   <script src="./js/medaglie.js?v=20261203-2"></script>

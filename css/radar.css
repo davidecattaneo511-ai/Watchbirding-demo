@@ -193,3 +193,140 @@
     max-width: 60px;
   }
 
+  .wb-radar-scope-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px;
+    border-radius: 999px;
+    border: 1px solid rgba(24, 24, 23, 0.14);
+    background: rgba(24, 24, 23, 0.03);
+  }
+  [data-theme="dark"] .wb-radar-scope-pills {
+    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .wb-radar-scope-pills .wb-radar-toggle {
+    border-color: transparent;
+    padding: 4px 10px;
+    font-size: 11px;
+  }
+
+  .wb-radar-focus-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 16px;
+    border: 1px solid rgba(24, 24, 23, 0.14);
+    background: rgba(24, 24, 23, 0.025);
+  }
+  .wb-radar-focus-card.hidden { display: none; }
+  [data-theme="dark"] .wb-radar-focus-card {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.035);
+  }
+
+  .wb-radar-sat-wrap {
+    position: relative;
+    width: 84px;
+    height: 84px;
+    border-radius: 999px;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 2px solid rgba(24, 24, 23, 0.25);
+    background: rgba(24, 24, 23, 0.08);
+  }
+  [data-theme="dark"] .wb-radar-sat-wrap {
+    border-color: rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.08);
+  }
+  .wb-radar-sat-wrap canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .wb-radar-sat-ring {
+    position: absolute;
+    inset: 14px;
+    border-radius: 999px;
+    border: 1px dashed rgba(255, 255, 255, 0.72);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.22);
+    pointer-events: none;
+  }
+  .wb-radar-sat-badge {
+    position: absolute;
+    bottom: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(24, 24, 23, 0.78);
+    color: #fff;
+    white-space: nowrap;
+  }
+
+  .wb-radar-focus-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .wb-radar-focus-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .wb-radar-env-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    line-height: 1.25;
+  }
+  .wb-radar-mini-btn {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(24, 24, 23, 0.2);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+  [data-theme="dark"] .wb-radar-mini-btn {
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+  .wb-radar-env-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .wb-radar-env-pill {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(24, 24, 23, 0.14);
+    background: rgba(24, 24, 23, 0.04);
+  }
+  [data-theme="dark"] .wb-radar-env-pill {
+    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .wb-radar-env-note {
+    font-size: 10.5px;
+    opacity: 0.68;
+    line-height: 1.3;
+  }
+  @media (max-width: 480px) {
+    .wb-radar-focus-card { align-items: flex-start; }
+    .wb-radar-sat-wrap { width: 70px; height: 70px; }
+  }
+
