@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="./css/radio.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/radar.css?v=20261203-7" />
   <link rel="stylesheet" href="./css/migrazioni.css?v=20261203-10" />
+  <link rel="stylesheet" href="./css/allerte.css?v=20261204-1" />
   <link rel="stylesheet" href="./css/map.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/squadra.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/medaglie.css?v=20261203-1" />
@@ -1000,6 +1001,48 @@
   </div>
 </section>
 
+<section id="wbViewAllerte" class="wb-extra-view">
+  <div class="wb-card-panel wb-alert-shell">
+    <div class="wb-alert-head">
+      <div>
+        <h2 style="font-size:18px;font-weight:800;margin:0;">Allerte Zona</h2>
+        <div id="wbAlertStatus" class="wb-alert-sub">Ricerca specie mancanti entro ~1h di auto...</div>
+      </div>
+      <div class="wb-alert-actions">
+        <button id="wbAlertNotifyBtn" type="button" class="wb-alert-pill">Attiva Notifiche</button>
+        <button id="wbAlertMarkReadBtn" type="button" class="wb-alert-pill">✓ Segna lette</button>
+        <button id="wbAlertRefreshBtn" type="button" class="wb-alert-pill">↻ Aggiorna</button>
+      </div>
+    </div>
+
+    <div class="wb-alert-cfg">
+      <div class="wb-alert-cfg-row">
+        <span class="wb-alert-cfg-label">Distanza max in auto</span>
+        <div class="wb-alert-actions">
+          <button type="button" class="wb-alert-pill" data-alert-drive="30">~30 min</button>
+          <button type="button" class="wb-alert-pill active" data-alert-drive="60">~1 ora</button>
+          <button type="button" class="wb-alert-pill" data-alert-drive="90">~1h 30m</button>
+        </div>
+      </div>
+      <div class="wb-alert-cfg-row">
+        <span class="wb-alert-cfg-label">Filtra segnalazioni (ultimi 7 giorni)</span>
+        <div class="wb-alert-actions">
+          <button type="button" class="wb-alert-pill active" data-alert-filter="missing">★ Mancanti</button>
+          <button type="button" class="wb-alert-pill" data-alert-filter="rare">◆ Rarità</button>
+          <button type="button" class="wb-alert-pill" data-alert-filter="migratory">⇄ Passo / Stag.</button>
+          <button type="button" class="wb-alert-pill" data-alert-filter="all">Tutte</button>
+        </div>
+      </div>
+      <div class="wb-alert-ntfy-row">
+        <input id="wbAlertNtfyInput" type="text" class="wb-alert-input" placeholder="Opzionale: topic ntfy.sh per push su iPhone anche a app chiusa" />
+        <button id="wbAlertNtfyTestBtn" type="button" class="wb-alert-pill">Invia Test ntfy</button>
+      </div>
+    </div>
+
+    <div id="wbAlertList" class="wb-alert-list"></div>
+  </div>
+</section>
+
 <section id="wbViewRadio" class="wb-extra-view">
   <div class="wb-card-panel wb-radio-shell">
     <div class="wb-radio-screen">
@@ -1334,10 +1377,11 @@
   <script src="./js/core.js?v=20261203-9"></script>
   <script src="./js/birddex.js?v=20261203-8"></script>
   <script src="./js/scanner.js?v=20261203-2"></script>
-  <script src="./js/nav.js?v=20261203-8"></script>
+  <script src="./js/nav.js?v=20261204-1"></script>
   <script src="./js/radio.js?v=20261203-2"></script>
   <script src="./js/radar.js?v=20261203-7"></script>
   <script src="./js/migrazioni.js?v=20261203-10"></script>
+  <script src="./js/allerte.js?v=20261204-1"></script>
   <script src="./js/map.js?v=20261203-2"></script>
   <script src="./js/squadra.js?v=20261203-2"></script>
   <script src="./js/medaglie.js?v=20261203-2"></script>

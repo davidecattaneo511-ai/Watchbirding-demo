@@ -18,6 +18,7 @@
   const EXTRA_VIEW_IDS = {
     radar: 'wbViewRadar',
     migrazioni: 'wbViewMigrazioni',
+    allerte: 'wbViewAllerte',
     radio: 'wbViewRadio',
     mappa: 'wbViewMappa',
     squadra: 'wbViewSquadra',
@@ -127,6 +128,7 @@
     { id: 'birddex',    label: 'BirdDex' },
     { id: 'radar',      label: 'Radar' },
     { id: 'migrazioni', label: 'Migrazioni' },
+    { id: 'allerte',    label: 'Allerte' },
     { id: 'scanner',    label: 'Scanner' },
     { id: 'radio',      label: 'Radio' },
     { id: 'mappa',      label: 'Mappa' },
