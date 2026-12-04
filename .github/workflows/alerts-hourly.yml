@@ -1,0 +1,44 @@
+name: WatchBirding Allerte Orarie
+
+on:
+  schedule:
+    # Controllo automatico ogni ora (al minuto 12)
+    - cron: '12 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-alerts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Ripristina cache allerte gia notificate
+        uses: actions/cache@v4
+        with:
+          path: scripts/.alerts_sent.json
+          key: wb-alerts-state-${{ github.run_id }}
+          restore-keys: |
+            wb-alerts-state-
+
+      - name: Controlla specie mancanti e invia push ntfy
+        env:
+          WB_NTFY_TOPIC: ${{ secrets.WB_NTFY_TOPIC }}
+          WB_EBIRD_KEY: ${{ secrets.WB_EBIRD_KEY }}
+          WB_LIFE_LIST_SCI: ${{ secrets.WB_LIFE_LIST_SCI }}
+          WB_LAT: ${{ secrets.WB_LAT }}
+          WB_LON: ${{ secrets.WB_LON }}
+        run: |
+          if [ -z "$WB_NTFY_TOPIC" ]; then
+            echo "Secret WB_NTFY_TOPIC non ancora configurato su GitHub -> salto invio push."
+            exit 0
+          fi
+          python scripts/check_alerts_push.py --back 7
