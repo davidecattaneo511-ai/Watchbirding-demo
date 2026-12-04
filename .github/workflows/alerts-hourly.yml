@@ -41,4 +41,4 @@ jobs:
             echo "Secret WB_NTFY_TOPIC non ancora configurato su GitHub -> salto invio push."
             exit 0
           fi
-          python scripts/check_alerts_push.py --back 7
+          python scripts/check_alerts_push.py --back 3 --cooldown-days 14

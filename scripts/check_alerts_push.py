@@ -19,10 +19,20 @@ import datetime as dt
 import json
 import math
 import os
+import re
 import sys
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+CORE_JS_PATH = ROOT_DIR / "js" / "core.js"
+CATALOG_RE = re.compile(
+    r"(?:^|\n|`)\d+\|([^|\n]+)\|([^|\n]+)\|([^|\n]+)\|([^|\n]+)\|([^|\n]+)\|([^|\n]+)\|([^|\n`]+)"
+)
+SEDENTARY_RE = re.compile(r"\bSBN?\b")
+HIGH_RARITY_KEYS = ("leggendari", "tier 4", "tier 3", "tier 2", "accidentale", "extra-regionale")
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -64,6 +74,85 @@ def fetch_ebird(url: str, key: str) -> list[dict]:
         return data if isinstance(data, list) else []
 
 
+def load_catalog_meta(core_js: Path = CORE_JS_PATH) -> dict[str, dict[str, str]]:
+    """Estrae nome italiano, fenologia e rarita dal catalogo in js/core.js."""
+    if not core_js.exists():
+        return {}
+    text = core_js.read_text(encoding="utf-8")
+    catalog: dict[str, dict[str, str]] = {}
+    for it, sci, _en, _grp, feno, _hab, rarity in CATALOG_RE.findall(text):
+        key = sci.strip().lower()
+        catalog[key] = {
+            "it": it.strip(),
+            "feno": feno.strip(),
+            "rarity": rarity.strip().rstrip("`; "),
+        }
+    return catalog
+
+
+def classify_interest(
+    sci: str,
+    is_notable: bool,
+    has_life_list: bool,
+    meta: dict[str, str] | None,
+) -> tuple[bool, int, str]:
+    """Filtra solo avvistamenti davvero interessanti, escludendo specie comuni stanziali.
+
+    Ritorna (is_interesting, priority_rank, tag). Piu basso priority_rank = piu importante.
+    """
+    if is_notable:
+        return True, 0, "RARITÀ eBird"
+    if not meta:
+        return False, 9, ""
+
+    rarity_low = meta["rarity"].lower()
+    feno = meta["feno"]
+    feno_low = feno.lower()
+
+    if "leggendari" in rarity_low or "tier 4" in rarity_low:
+        return True, 1, "RARITÀ TOP"
+    if any(k in rarity_low for k in HIGH_RARITY_KEYS) or "accidentale" in feno_low:
+        return True, 2, "RARA / ACCID."
+
+    # Senza life list configurata notifichiamo SOLO rarita/accidentali per evitare rumore.
+    if not has_life_list:
+        return False, 9, ""
+
+    # Con life list: includi specie mancanti di passo / stagionali, mai stanziali comuni (SB).
+    if SEDENTARY_RE.search(feno):
+        return False, 9, ""
+    tag = "DI PASSO" if re.search(r"\bM\b", feno) else "STAGIONALE"
+    return True, 3, tag
+
+
+def load_sent_state(state_path: Path, now_ts: int, cooldown_sec: int) -> dict[str, int]:
+    """Carica mappa {sci: unix_ts} rimuovendo voci piu vecchie del cooldown."""
+    if not state_path.exists():
+        return {}
+    try:
+        raw = json.loads(state_path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    cutoff = now_ts - cooldown_sec
+    if isinstance(raw, dict):
+        return {str(k).lower(): int(v) for k, v in raw.items() if isinstance(v, (int, float)) and int(v) >= cutoff}
+    # Migrazione automatica dal vecchio formato lista ["sci|YYYY-MM-DD"]
+    if isinstance(raw, list):
+        migrated: dict[str, int] = {}
+        for item in raw:
+            sci = str(item).split("|", 1)[0].strip().lower()
+            if sci:
+                migrated[sci] = now_ts
+        return migrated
+    return {}
+
+
+def save_sent_state(state_path: Path, sent_map: dict[str, int]) -> None:
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    trimmed = dict(sorted(sent_map.items(), key=lambda kv: kv[1], reverse=True)[:1000])
+    state_path.write_text(json.dumps(trimmed, indent=2, sort_keys=True), encoding="utf-8")
+
+
 def send_ntfy(topic: str, title: str, msg: str) -> None:
     clean_topic = topic.strip().removeprefix("https://ntfy.sh/").removeprefix("http://ntfy.sh/").strip("/")
     req = urllib.request.Request(
@@ -88,7 +177,8 @@ def main() -> int:
     parser.add_argument("--csv", default="", help="Path al tuo MyEBirdData.csv")
     parser.add_argument("--export-seen", default="", help="Esporta nomi scientifici da MyEBirdData.csv per WB_LIFE_LIST_SCI ed esce")
     parser.add_argument("--ntfy", default=os.environ.get("WB_NTFY_TOPIC", ""), help="Topic ntfy.sh personale")
-    parser.add_argument("--back", type=int, default=7)
+    parser.add_argument("--back", type=int, default=3, help="Finestra giorni recenti (default: 3)")
+    parser.add_argument("--cooldown-days", type=int, default=14, help="Giorni di silenzio per specie gia notificata (default: 14)")
     parser.add_argument("--dry-run", action="store_true", help="Controlla e stampa senza inviare push su ntfy")
     parser.add_argument("--state-file", default=str(Path(__file__).with_name(".alerts_sent.json")))
     args = parser.parse_args()
@@ -107,16 +197,36 @@ def main() -> int:
         print("ERRORE: specifica WB_NTFY_TOPIC nei Secrets o passa --ntfy", file=sys.stderr)
         return 1
 
+    now_ts = int(time.time())
+    cooldown_sec = max(1, args.cooldown_days) * 86400
     seen_life = load_seen_sci_from_csv(args.csv) | parse_seen_string(os.environ.get("WB_LIFE_LIST_SCI"))
+    has_life_list = bool(seen_life)
+    catalog = load_catalog_meta()
     state_path = Path(args.state_file)
-    sent_keys: set[str] = set()
-    if state_path.exists():
-        try:
-            sent_keys = set(json.loads(state_path.read_text(encoding="utf-8")))
-        except Exception:
-            sent_keys = set()
+    sent_map = load_sent_state(state_path, now_ts, cooldown_sec)
 
-    candidates: list[dict] = []
+    candidates: dict[str, dict] = {}
+
+    def consider(sci: str, fallback_name: str, loc: str, dist: float, is_notable: bool) -> None:
+        if not sci or sci in seen_life or sci in sent_map:
+            return
+        meta = catalog.get(sci)
+        ok, rank, tag = classify_interest(sci, is_notable, has_life_list, meta)
+        if not ok:
+            return
+        name = (meta or {}).get("it") or fallback_name or sci
+        cand = {
+            "sci": sci,
+            "name": name,
+            "loc": loc,
+            "dist": round(dist),
+            "rank": rank,
+            "tag": tag,
+        }
+        prev = candidates.get(sci)
+        if not prev or cand["rank"] < prev["rank"] or (cand["rank"] == prev["rank"] and cand["dist"] < prev["dist"]):
+            candidates[sci] = cand
+
     if args.ebird_key.strip():
         eb_key = args.ebird_key.strip()
         for is_notable, ep in ((True, "notable"), (False, "")):
@@ -126,70 +236,51 @@ def main() -> int:
             try:
                 for o in fetch_ebird(url, eb_key):
                     sci = (o.get("sciName") or "").strip().lower()
-                    if not sci or sci in seen_life:
-                        continue
                     d = haversine_km(args.lat, args.lon, float(o.get("lat", args.lat)), float(o.get("lng", args.lon)))
-                    key = f"{sci}|{str(o.get('obsDt', ''))[:10]}"
-                    if key in sent_keys:
-                        continue
-                    candidates.append({
-                        "key": key,
-                        "name": o.get("comName") or sci,
-                        "loc": o.get("locName") or "",
-                        "dist": round(d),
-                        "notable": is_notable,
-                    })
+                    consider(sci, o.get("comName") or sci, o.get("locName") or "", d, is_notable)
             except Exception as exc:
                 print(f"Warn eBird ({ep or 'recent'}): {exc}", file=sys.stderr)
 
     # iNaturalist ultimi giorni (sempre attivo anche senza chiave eBird)
     d1 = (dt.date.today() - dt.timedelta(days=args.back)).isoformat()
-    inat_url = f"https://api.inaturalist.org/v1/observations?lat={args.lat}&lng={args.lon}&radius=60&d1={d1}&iconic_taxa=Aves&per_page=60&order_by=observed_at&order=desc"
+    inat_url = f"https://api.inaturalist.org/v1/observations?lat={args.lat}&lng={args.lon}&radius=60&d1={d1}&iconic_taxa=Aves&per_page=80&order_by=observed_at&order=desc"
     try:
         with urllib.request.urlopen(urllib.request.Request(inat_url, headers={"User-Agent": "WatchBirding-Alerts/1.0"}), timeout=15) as r:
             rows = json.loads(r.read().decode("utf-8")).get("results") or []
             for obs in rows:
                 sci = ((obs.get("taxon") or {}).get("name") or "").strip().lower()
-                if not sci or sci in seen_life:
-                    continue
                 coords = (obs.get("geojson") or {}).get("coordinates") or []
                 if len(coords) < 2:
                     continue
                 d = haversine_km(args.lat, args.lon, float(coords[1]), float(coords[0]))
-                key = f"{sci}|{obs.get('observed_on') or ''}"
-                if key in sent_keys:
-                    continue
-                candidates.append({
-                    "key": key,
-                    "name": (obs.get("taxon") or {}).get("preferred_common_name") or sci,
-                    "loc": obs.get("place_guess") or "iNaturalist",
-                    "dist": round(d),
-                    "notable": False,
-                })
+                consider(
+                    sci,
+                    (obs.get("taxon") or {}).get("preferred_common_name") or sci,
+                    obs.get("place_guess") or "iNaturalist",
+                    d,
+                    False,
+                )
     except Exception as exc:
         print(f"Warn iNaturalist: {exc}", file=sys.stderr)
 
-    dedup: dict[str, dict] = {}
-    for c in candidates:
-        if c["key"] not in dedup or c["notable"]:
-            dedup[c["key"]] = c
-
-    new_items = sorted(dedup.values(), key=lambda x: (not x["notable"], x["dist"]))
+    new_items = sorted(candidates.values(), key=lambda x: (x["rank"], x["dist"]))
     if new_items:
-        lines = [f"{'[RARITÀ] ' if x['notable'] else ''}{x['name']} · {x['dist']} km ({x['loc']})" for x in new_items[:6]]
-        title = f"WatchBirding: {len(new_items)} specie mancanti in zona!"
+        lines = [f"[{x['tag']}] {x['name']} · {x['dist']} km ({x['loc']})" for x in new_items[:6]]
+        title = f"WatchBirding: {len(new_items)} {'nuova allerta' if len(new_items) == 1 else 'nuove allerte'} in zona!"
         body = "\n".join(lines)
         if args.dry_run:
             print(f"[DRY-RUN] {title}\n{body}")
         else:
             send_ntfy(args.ntfy, title, body)
             for x in new_items:
-                sent_keys.add(x["key"])
-            state_path.parent.mkdir(parents=True, exist_ok=True)
-            state_path.write_text(json.dumps(sorted(sent_keys)[-500:], indent=2), encoding="utf-8")
-            print(f"Inviate {len(new_items)} allerte su ntfy.sh")
+                sent_map[x["sci"]] = now_ts
+            save_sent_state(state_path, sent_map)
+            print(f"Inviate {len(new_items)} nuove allerte su ntfy.sh (silenzio {args.cooldown_days}g per queste specie).")
     else:
-        print("Nessuna nuova specie mancante rilevata.")
+        if not args.dry_run:
+            # Salva comunque lo stato potato cosi GitHub Cache non perde le notifiche precedenti.
+            save_sent_state(state_path, sent_map)
+        print("Nessuna nuova allerta interessante rilevata -> nessuna notifica inviata.")
     return 0
 
 
