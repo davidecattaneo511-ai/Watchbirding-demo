@@ -1489,7 +1489,8 @@ const WB_STORAGE_KEYS = {
   PRO_AUDIO: 'wb_pro_audio_only',
   BIRDER_STATS: 'wb_birder_stats_v1',
   MASTER_MODE: 'wb_master_mode_v1',
-  BIRDNET_URL: 'wb_birdnet_go_url'
+  BIRDNET_URL: 'wb_birdnet_go_url',
+  TARGETS: 'wb_target_species_v1'
 };
 
 /**
@@ -2682,4 +2683,53 @@ async function fetchBestBirdAudioCandidates(spOrSci, opts = {}) {
   }
 
   return buildRankedList();
+}
+
+/* === UTILITY GEOGRAFICA CONDIVISA + SPECIE TARGET === */
+function wbHaversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function getTargetSet() {
+  try {
+    const raw = localStorage.getItem(WB_STORAGE_KEYS.TARGETS);
+    if (!raw) return new Set();
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? new Set(arr.map(s => normSci(s)).filter(Boolean)) : new Set();
+  } catch (_) {
+    return new Set();
+  }
+}
+
+function isTargetSpecies(spOrSci) {
+  if (!spOrSci) return false;
+  const sci = typeof spOrSci === 'string' ? spOrSci : spOrSci.sci;
+  const k = normSci(sci);
+  return Boolean(k && getTargetSet().has(k));
+}
+
+function toggleTargetSpecies(spOrSci) {
+  const sci = typeof spOrSci === 'string' ? spOrSci : spOrSci?.sci;
+  const k = normSci(sci);
+  if (!k) return false;
+  const set = getTargetSet();
+  let added = false;
+  if (set.has(k)) {
+    set.delete(k);
+  } else {
+    set.add(k);
+    added = true;
+  }
+  try {
+    localStorage.setItem(WB_STORAGE_KEYS.TARGETS, JSON.stringify(Array.from(set)));
+  } catch (_) {}
+  try {
+    window.dispatchEvent(new CustomEvent('wb:targets-updated', { detail: { sciKey: k, isTarget: added } }));
+  } catch (_) {}
+  return added;
 }

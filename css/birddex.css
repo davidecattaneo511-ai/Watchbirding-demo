@@ -326,3 +326,92 @@
       opacity: 1;
     }
 
+    /* Modale Report Dettagliato Specie Target */
+    .wb-target-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 1270;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+    .wb-target-modal.hidden { display: none; }
+    .wb-target-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.56);
+      backdrop-filter: blur(4px);
+    }
+    .wb-target-panel {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 560px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg, #f6f5f2);
+      color: var(--text, #181817);
+      border: 1px solid var(--border, rgba(0,0,0,0.12));
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.28);
+    }
+    .wb-target-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border, rgba(0,0,0,0.1));
+    }
+    .wb-target-head-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .wb-target-body {
+      padding: 14px 16px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .wb-target-actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .wb-target-card {
+      background: var(--surface, #fff);
+      border: 1px solid var(--border, rgba(0,0,0,0.1));
+      border-radius: 14px;
+      padding: 11px 13px;
+    }
+    .wb-target-card-title {
+      font-size: 12px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .wb-target-ul {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 12px;
+      line-height: 1.5;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .wb-target-spot-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 0;
+      border-top: 1px solid var(--border, rgba(0,0,0,0.08));
+      font-size: 12px;
+    }
+    .wb-target-spot-row:first-child { border-top: none; padding-top: 2px; }
+

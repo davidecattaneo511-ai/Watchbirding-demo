@@ -1386,13 +1386,16 @@ function renderBirdDex(resetLimit = false) {
   const catalog = getDexCatalogForScope(state.dexScope);
   const heardCodes = new Set(state.detections.map(d => d.code));
   const q = state.dexSearch.trim().toLowerCase();
+  const targetSet = typeof getTargetSet === 'function' ? getTargetSet() : new Set();
 
   const filtered = catalog.filter(sp => {
     const seen = isSpeciesInLifeList(sp);
     const heard = heardCodes.has(sp.code);
+    const isTarget = targetSet.has(normSci(sp.sci));
     if (state.dexFilter === 'seen' && !seen) return false;
     if (state.dexFilter === 'missing' && seen) return false;
     if (state.dexFilter === 'heard' && !heard) return false;
+    if (state.dexFilter === 'target' && !isTarget) return false;
 
     if (q) {
       const hay = `${sp.dexNum} ${sp.it} ${sp.en} ${sp.sci} ${sp.group || ''} ${sp.family || ''}`.toLowerCase();
@@ -1415,6 +1418,7 @@ function renderBirdDex(resetLimit = false) {
   grid.innerHTML = slice.map(sp => {
     const seen = isSpeciesInLifeList(sp);
     const heard = heardCodes.has(sp.code);
+    const isTarget = targetSet.has(normSci(sp.sci));
     const imgExtra = seen ? 'w-20 h-20 sm:w-24 sm:h-24' : 'w-20 h-20 sm:w-24 sm:h-24 dex-silhouette';
 
     return `
@@ -1427,6 +1431,7 @@ function renderBirdDex(resetLimit = false) {
         <div class="flex items-center justify-between gap-1 font-mono-tech text-[10px] text-muted-theme">
           <span>${escapeHtml(sp.dexNum || '')}</span>
           <span class="flex items-center gap-1.5">
+            ${isTarget ? '<span title="Specie Target">⭐</span>' : ''}
             <span data-dex-heard-dot="${escapeHtml(sp.code)}" class="w-2 h-2 rounded-full ${heard ? '' : 'hidden'}" style="background-color: var(--text);" title="Ascoltata oggi"></span>
             <span>${seen ? '✓' : '?'}</span>
           </span>
@@ -2855,6 +2860,10 @@ window.addEventListener('DOMContentLoaded', init);
 window.addEventListener('wb:lifelist-updated', () => {
   updateLifeListUI();
   renderAll(true);
+});
+
+window.addEventListener('wb:targets-updated', () => {
+  renderBirdDex(false);
 });
 
 window.openStickerSheet = openStickerSheet;

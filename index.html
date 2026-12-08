@@ -14,24 +14,21 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 
-  <!-- Librerie esterne (Leaflet + MarkerCluster + ONNX + Model Viewer) -->
+  <!-- Stili Leaflet (script spostati a fine body per non bloccare il primo rendering) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.min.js"></script>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
 
   <!-- Stili modulari (ordine di cascata preservato) -->
   <link rel="stylesheet" href="./css/base.css?v=20261203-1" />
-  <link rel="stylesheet" href="./css/birddex.css?v=20261203-1" />
+  <link rel="stylesheet" href="./css/birddex.css?v=20261208-1" />
   <link rel="stylesheet" href="./css/scanner.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/nav.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/radio.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/radar.css?v=20261203-7" />
   <link rel="stylesheet" href="./css/migrazioni.css?v=20261203-10" />
-  <link rel="stylesheet" href="./css/allerte.css?v=20261204-1" />
+  <link rel="stylesheet" href="./css/allerte.css?v=20261208-1" />
   <link rel="stylesheet" href="./css/map.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/squadra.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/medaglie.css?v=20261203-1" />
@@ -343,6 +340,9 @@
           <button data-dex-filter="heard" type="button" class="dex-filter-pill pill-outline px-2.5 py-1.5 rounded-full text-[11px] font-medium">
             Ascoltate
           </button>
+          <button data-dex-filter="target" type="button" class="dex-filter-pill pill-outline px-2.5 py-1.5 rounded-full text-[11px] font-medium">
+            ⭐ Target
+          </button>
         </div>
       </div>
 
@@ -610,6 +610,16 @@
               <span id="sheetEbirdStatus" class="text-xs font-medium">Life List non attiva</span>
               <button id="sheetToggleLifeBtn" type="button" class="pill-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0">
                 + Segna vista
+              </button>
+            </div>
+
+            <!-- Specie Target + Report Dettagliato -->
+            <div class="surface-bg border border-theme rounded-xl px-3 py-2.5 flex items-center justify-between gap-2 flex-wrap">
+              <button id="sheetToggleTargetBtn" type="button" class="pill-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold">
+                ☆ Specie Target
+              </button>
+              <button id="sheetTargetReportBtn" type="button" class="pill-inverted px-2.5 py-1 rounded-lg text-[11px] font-semibold">
+                📋 Dove &amp; Quando trovarla
               </button>
             </div>
 
@@ -1017,20 +1027,29 @@
 
     <div class="wb-alert-cfg">
       <div class="wb-alert-cfg-row">
-        <span class="wb-alert-cfg-label">Distanza max in auto</span>
+        <span class="wb-alert-cfg-label">Cosa vuoi ricevere &amp; vedere</span>
         <div class="wb-alert-actions">
-          <button type="button" class="wb-alert-pill" data-alert-drive="30">~30 min</button>
-          <button type="button" class="wb-alert-pill active" data-alert-drive="60">~1 ora</button>
-          <button type="button" class="wb-alert-pill" data-alert-drive="90">~1h 30m</button>
+          <button type="button" class="wb-alert-pill active" data-alert-filter="missing">🆕 Lifer in zona</button>
+          <button type="button" class="wb-alert-pill" data-alert-filter="rare">◆ Solo Rarità</button>
+          <button type="button" class="wb-alert-pill" data-alert-filter="migratory">⇄ Passo / Stag.</button>
+          <button type="button" class="wb-alert-pill" data-alert-filter="target">⭐ Solo Target</button>
+          <button type="button" class="wb-alert-pill" data-alert-filter="all">Tutte</button>
         </div>
       </div>
       <div class="wb-alert-cfg-row">
-        <span class="wb-alert-cfg-label">Filtra segnalazioni (ultimi 7 giorni)</span>
+        <span class="wb-alert-cfg-label">Raggio da te</span>
         <div class="wb-alert-actions">
-          <button type="button" class="wb-alert-pill active" data-alert-filter="missing">★ Mancanti</button>
-          <button type="button" class="wb-alert-pill" data-alert-filter="rare">◆ Rarità</button>
-          <button type="button" class="wb-alert-pill" data-alert-filter="migratory">⇄ Passo / Stag.</button>
-          <button type="button" class="wb-alert-pill" data-alert-filter="all">Tutte</button>
+          <button type="button" class="wb-alert-pill" data-alert-radius="25">25 km (~30m)</button>
+          <button type="button" class="wb-alert-pill active" data-alert-radius="50">50 km (~1h)</button>
+          <button type="button" class="wb-alert-pill" data-alert-radius="80">80 km (~1h30)</button>
+        </div>
+      </div>
+      <div class="wb-alert-cfg-row">
+        <span class="wb-alert-cfg-label">Finestra temporale</span>
+        <div class="wb-alert-actions">
+          <button type="button" class="wb-alert-pill" data-alert-days="1">24 ore</button>
+          <button type="button" class="wb-alert-pill" data-alert-days="3">3 giorni</button>
+          <button type="button" class="wb-alert-pill active" data-alert-days="7">7 giorni</button>
         </div>
       </div>
       <div class="wb-alert-ntfy-row">
@@ -1374,14 +1393,18 @@
 </div>
 
   <!-- ==================== MODULI APPLICAZIONE (ORDINE DIPENDENZE) ==================== -->
-  <script src="./js/core.js?v=20261203-9"></script>
-  <script src="./js/birddex.js?v=20261203-8"></script>
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="./js/core.js?v=20261208-1"></script>
+  <script src="./js/birddex.js?v=20261208-1"></script>
+  <script src="./js/targets.js?v=20261208-1"></script>
   <script src="./js/scanner.js?v=20261203-2"></script>
   <script src="./js/nav.js?v=20261204-1"></script>
   <script src="./js/radio.js?v=20261203-2"></script>
   <script src="./js/radar.js?v=20261203-7"></script>
   <script src="./js/migrazioni.js?v=20261203-10"></script>
-  <script src="./js/allerte.js?v=20261204-1"></script>
+  <script src="./js/allerte.js?v=20261208-1"></script>
   <script src="./js/map.js?v=20261203-2"></script>
   <script src="./js/squadra.js?v=20261203-2"></script>
   <script src="./js/medaglie.js?v=20261203-2"></script>

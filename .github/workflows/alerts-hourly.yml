@@ -34,6 +34,9 @@ jobs:
           WB_NTFY_TOPIC: ${{ secrets.WB_NTFY_TOPIC }}
           WB_EBIRD_KEY: ${{ secrets.WB_EBIRD_KEY }}
           WB_LIFE_LIST_SCI: ${{ secrets.WB_LIFE_LIST_SCI }}
+          WB_TARGETS_SCI: ${{ secrets.WB_TARGETS_SCI }}
+          WB_ALERT_MODE: ${{ secrets.WB_ALERT_MODE }}
+          WB_RADIUS_KM: ${{ secrets.WB_RADIUS_KM }}
           WB_LAT: ${{ secrets.WB_LAT }}
           WB_LON: ${{ secrets.WB_LON }}
         run: |

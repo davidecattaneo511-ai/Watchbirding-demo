@@ -95,11 +95,17 @@ def classify_interest(
     is_notable: bool,
     has_life_list: bool,
     meta: dict[str, str] | None,
+    alert_mode: str = "rare",
+    is_target: bool = False,
 ) -> tuple[bool, int, str]:
-    """Filtra solo avvistamenti davvero interessanti, escludendo specie comuni stanziali.
+    """Filtra gli avvistamenti in base alla modalita scelta, mettendo Target e Rarita in cima.
 
     Ritorna (is_interesting, priority_rank, tag). Piu basso priority_rank = piu importante.
     """
+    if is_target:
+        return True, -1, "TARGET"
+    if alert_mode == "target":
+        return False, 9, ""
     if is_notable:
         return True, 0, "RARITÀ eBird"
     if not meta:
@@ -114,13 +120,14 @@ def classify_interest(
     if any(k in rarity_low for k in HIGH_RARITY_KEYS) or "accidentale" in feno_low:
         return True, 2, "RARA / ACCID."
 
-    # Senza life list configurata notifichiamo SOLO rarita/accidentali per evitare rumore.
-    if not has_life_list:
+    if alert_mode == "rare" or not has_life_list:
         return False, 9, ""
 
-    # Con life list: includi specie mancanti di passo / stagionali, mai stanziali comuni (SB).
     if SEDENTARY_RE.search(feno):
+        if alert_mode == "missing":
+            return True, 4, "LIFER 50km"
         return False, 9, ""
+
     tag = "DI PASSO" if re.search(r"\bM\b", feno) else "STAGIONALE"
     return True, 3, tag
 
@@ -178,6 +185,8 @@ def main() -> int:
     parser.add_argument("--export-seen", default="", help="Esporta nomi scientifici da MyEBirdData.csv per WB_LIFE_LIST_SCI ed esce")
     parser.add_argument("--ntfy", default=os.environ.get("WB_NTFY_TOPIC", ""), help="Topic ntfy.sh personale")
     parser.add_argument("--back", type=int, default=3, help="Finestra giorni recenti (default: 3)")
+    parser.add_argument("--radius", type=float, default=float(os.environ.get("WB_RADIUS_KM") or "50"), help="Raggio massimo in km (default: 50)")
+    parser.add_argument("--mode", default=os.environ.get("WB_ALERT_MODE", ""), help="missing | rare | migratory | target")
     parser.add_argument("--cooldown-days", type=int, default=14, help="Giorni di silenzio per specie gia notificata (default: 14)")
     parser.add_argument("--dry-run", action="store_true", help="Controlla e stampa senza inviare push su ntfy")
     parser.add_argument("--state-file", default=str(Path(__file__).with_name(".alerts_sent.json")))
@@ -200,7 +209,11 @@ def main() -> int:
     now_ts = int(time.time())
     cooldown_sec = max(1, args.cooldown_days) * 86400
     seen_life = load_seen_sci_from_csv(args.csv) | parse_seen_string(os.environ.get("WB_LIFE_LIST_SCI"))
+    target_set = parse_seen_string(os.environ.get("WB_TARGETS_SCI"))
     has_life_list = bool(seen_life)
+    alert_mode = args.mode.strip().lower() or ("missing" if has_life_list else "rare")
+    if alert_mode not in ("missing", "rare", "migratory", "target"):
+        alert_mode = "missing" if has_life_list else "rare"
     catalog = load_catalog_meta()
     state_path = Path(args.state_file)
     sent_map = load_sent_state(state_path, now_ts, cooldown_sec)
@@ -208,10 +221,17 @@ def main() -> int:
     candidates: dict[str, dict] = {}
 
     def consider(sci: str, fallback_name: str, loc: str, dist: float, is_notable: bool) -> None:
-        if not sci or sci in seen_life or sci in sent_map:
+        if not sci or sci in seen_life or sci in sent_map or dist > args.radius:
             return
         meta = catalog.get(sci)
-        ok, rank, tag = classify_interest(sci, is_notable, has_life_list, meta)
+        ok, rank, tag = classify_interest(
+            sci,
+            is_notable,
+            has_life_list,
+            meta,
+            alert_mode=alert_mode,
+            is_target=(sci in target_set),
+        )
         if not ok:
             return
         name = (meta or {}).get("it") or fallback_name or sci

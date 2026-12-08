@@ -229,3 +229,35 @@
   .wb-alert-card-btns { flex-direction: row; margin-top: 6px; }
   .wb-alert-card { flex-wrap: wrap; }
 }
+
+/* Sezione evidenziata in cima: Lifer entro 50 km + badge Target */
+.wb-alert-top-box {
+  border: 1.5px solid rgba(22, 163, 74, 0.35);
+  background: rgba(22, 163, 74, 0.05);
+  border-radius: 14px;
+  padding: 10px;
+  margin-bottom: 6px;
+}
+[data-theme="dark"] .wb-alert-top-box {
+  border-color: rgba(74, 222, 128, 0.35);
+  background: rgba(22, 163, 74, 0.12);
+}
+.wb-alert-top-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #15803d;
+  margin-bottom: 8px;
+  padding: 0 2px;
+}
+[data-theme="dark"] .wb-alert-top-head {
+  color: #4ade80;
+}
+.wb-alert-badge.is-target {
+  background: #eab308;
+  color: #181817;
+  border-color: #ca8a04;
+}
