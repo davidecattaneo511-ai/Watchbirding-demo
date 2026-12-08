@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="./css/radar.css?v=20261203-7" />
   <link rel="stylesheet" href="./css/migrazioni.css?v=20261203-10" />
   <link rel="stylesheet" href="./css/allerte.css?v=20261208-1" />
+  <link rel="stylesheet" href="./css/uscita.css?v=20261208-1" />
   <link rel="stylesheet" href="./css/map.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/squadra.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/medaglie.css?v=20261203-1" />
@@ -1062,6 +1063,80 @@
   </div>
 </section>
 
+<section id="wbViewUscita" class="wb-extra-view">
+  <div class="wb-card-panel wb-trip-shell">
+    <div class="wb-trip-head">
+      <div>
+        <h2 style="font-size:18px;font-weight:800;margin:0;">Programma Uscita</h2>
+        <div id="wbTripStatus" class="wb-trip-sub">Scegli l'uscita e aggiungi gli hotspot come tappe...</div>
+      </div>
+      <div class="wb-trip-actions">
+        <button id="wbTripAutoBtn" type="button" class="wb-trip-pill active">✨ Auto-componi</button>
+        <button id="wbTripRefreshBtn" type="button" class="wb-trip-pill">↻ Aggiorna spot</button>
+      </div>
+    </div>
+
+    <div class="wb-trip-cfg">
+      <div class="wb-trip-cfg-row">
+        <span class="wb-trip-cfg-label">Quando</span>
+        <div class="wb-trip-actions">
+          <button type="button" class="wb-trip-pill" data-trip-day="oggi">Oggi</button>
+          <button type="button" class="wb-trip-pill" data-trip-day="domani">Domani</button>
+          <button type="button" class="wb-trip-pill active" data-trip-day="weekend">Weekend</button>
+        </div>
+      </div>
+      <div class="wb-trip-cfg-row">
+        <span class="wb-trip-cfg-label">Tipo di uscita</span>
+        <div class="wb-trip-actions">
+          <button type="button" class="wb-trip-pill active" data-trip-slot="alba">🌅 Alba</button>
+          <button type="button" class="wb-trip-pill" data-trip-slot="mattina">☀️ Mattina</button>
+          <button type="button" class="wb-trip-pill" data-trip-slot="pomeriggio">🌤️ Pomeriggio</button>
+          <button type="button" class="wb-trip-pill" data-trip-slot="tramonto">🌇 Tramonto</button>
+          <button type="button" class="wb-trip-pill" data-trip-slot="giornata">🗓️ Giornata</button>
+        </div>
+      </div>
+      <div class="wb-trip-cfg-row">
+        <span class="wb-trip-cfg-label">Raggio</span>
+        <div class="wb-trip-actions">
+          <button type="button" class="wb-trip-pill" data-trip-radius="25">25 km</button>
+          <button type="button" class="wb-trip-pill active" data-trip-radius="50">50 km</button>
+          <button type="button" class="wb-trip-pill" data-trip-radius="80">80 km</button>
+        </div>
+      </div>
+      <div class="wb-trip-cfg-row">
+        <span class="wb-trip-cfg-label">Obiettivo</span>
+        <div class="wb-trip-actions">
+          <button type="button" class="wb-trip-pill active" data-trip-goal="target_lifer">⭐ Target + Lifer</button>
+          <button type="button" class="wb-trip-pill" data-trip-goal="target">⭐ Solo Target</button>
+          <button type="button" class="wb-trip-pill" data-trip-goal="rare">◆ Rarità</button>
+          <button type="button" class="wb-trip-pill" data-trip-goal="all">🌿 Tutti hotspot</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="wbTripMeteo" class="wb-trip-meteo">Caricamento condizioni uscita...</div>
+
+    <div class="wb-trip-plan-box">
+      <div class="wb-trip-plan-head">
+        <div>
+          <div style="font-size:13.5px;font-weight:800;">🧭 Il tuo itinerario</div>
+          <div id="wbTripPlanSummary" class="wb-trip-sub">Nessuna tappa scelta</div>
+        </div>
+        <div class="wb-trip-actions">
+          <a id="wbTripGmapsBtn" href="#" target="_blank" rel="noopener noreferrer" class="wb-trip-btn primary hidden">🗺️ Avvia su Google Maps</a>
+          <button id="wbTripClearBtn" type="button" class="wb-trip-btn">✕ Svuota</button>
+        </div>
+      </div>
+      <div id="wbTripPlanList" class="wb-trip-list"></div>
+    </div>
+
+    <div>
+      <div style="font-size:13px;font-weight:800;margin-bottom:8px;">📍 Spot &amp; Hotspot suggeriti vicino a te</div>
+      <div id="wbTripSpotsList" class="wb-trip-list"></div>
+    </div>
+  </div>
+</section>
+
 <section id="wbViewRadio" class="wb-extra-view">
   <div class="wb-card-panel wb-radio-shell">
     <div class="wb-radio-screen">
@@ -1405,6 +1480,7 @@
   <script src="./js/radar.js?v=20261203-7"></script>
   <script src="./js/migrazioni.js?v=20261203-10"></script>
   <script src="./js/allerte.js?v=20261208-1"></script>
+  <script src="./js/uscita.js?v=20261208-1"></script>
   <script src="./js/map.js?v=20261203-2"></script>
   <script src="./js/squadra.js?v=20261203-2"></script>
   <script src="./js/medaglie.js?v=20261203-2"></script>
