@@ -1431,7 +1431,7 @@ function renderBirdDex(resetLimit = false) {
         <div class="flex items-center justify-between gap-1 font-mono-tech text-[10px] text-muted-theme">
           <span>${escapeHtml(sp.dexNum || '')}</span>
           <span class="flex items-center gap-1.5">
-            ${isTarget ? '<span title="Specie Target">⭐</span>' : ''}
+            ${isTarget ? '<span title="Specie Target">★</span>' : ''}
             <span data-dex-heard-dot="${escapeHtml(sp.code)}" class="w-2 h-2 rounded-full ${heard ? '' : 'hidden'}" style="background-color: var(--text);" title="Ascoltata oggi"></span>
             <span>${seen ? '✓' : '?'}</span>
           </span>

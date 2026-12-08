@@ -93,11 +93,16 @@
 
   .wb-nav-tab {
     flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     border: none;
     background: transparent;
     color: inherit;
     opacity: 0.68;
     font-size: 13px;
+    line-height: 1.1;
     font-weight: 600;
     padding: 6px 14px;
     border-radius: 999px;

@@ -350,21 +350,21 @@
           <div class="wb-alert-title-row">
             <span class="wb-alert-name">${esc(sp.it)}</span>
             <div class="wb-alert-badges">
-              ${item.isTarget ? '<span class="wb-alert-badge is-target">⭐ TARGET</span>' : ''}
+              ${item.isTarget ? '<span class="wb-alert-badge is-target">★ TARGET</span>' : ''}
               ${item.isRare ? '<span class="wb-alert-badge is-rare">RARITÀ</span>' : ''}
-              ${item.isMissing ? `<span class="wb-alert-badge is-missing">${item.distKm <= 50 ? '🆕 LIFER ≤50km' : '★ MANCANTE'}</span>` : ''}
+              ${item.isMissing ? `<span class="wb-alert-badge is-missing">${item.distKm <= 50 ? '◈ LIFER ≤50km' : '★ MANCANTE'}</span>` : ''}
               ${item.isMigratory ? `<span class="wb-alert-badge">${esc(sp.fenologia || 'Passo/Stag.')}</span>` : ''}
             </div>
           </div>
           <div class="wb-alert-meta">
-            📍 ${esc(item.locName)} · ~${Math.round(item.distKm)} km (~${item.driveMin} min auto)<br>
-            📅 ${esc(dateStr)} · ${esc(srcStr)}${item.obsCount > 1 ? ` · ${item.obsCount} seg.` : ''}
+            ⌖ ${esc(item.locName)} · ~${Math.round(item.distKm)} km (~${item.driveMin} min auto)<br>
+            ◷ ${esc(dateStr)} · ${esc(srcStr)}${item.obsCount > 1 ? ` · ${item.obsCount} seg.` : ''}
           </div>
         </div>
         <div class="wb-alert-card-btns">
           ${sp.code ? `<button type="button" class="wb-alert-btn primary" data-alert-open="${esc(sp.code)}">Scheda</button>` : ''}
-          ${sp.code ? `<button type="button" class="wb-alert-btn" data-alert-report="${esc(sp.code)}">📋 Report</button>` : ''}
-          <a class="wb-alert-btn" href="${mapsUrl}" target="_blank" rel="noopener noreferrer">🗺️ Strada</a>
+          ${sp.code ? `<button type="button" class="wb-alert-btn" data-alert-report="${esc(sp.code)}">▤ Report</button>` : ''}
+          <a class="wb-alert-btn" href="${mapsUrl}" target="_blank" rel="noopener noreferrer">⌖ Strada ↗</a>
         </div>
       </div>
     `;
@@ -409,7 +409,7 @@
       parts.push(`
         <div class="wb-alert-top-box">
           <div class="wb-alert-top-head">
-            <span>🆕 Nuove specie per te (Lifer) entro 50 km</span>
+            <span>◈ Nuove specie per te (Lifer) entro 50 km</span>
             <span>${topLifers50.length}${rareCount ? ` · ${rareCount} rari` : ''}</span>
           </div>
           <div class="wb-alert-list">

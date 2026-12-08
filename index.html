@@ -342,7 +342,7 @@
             Ascoltate
           </button>
           <button data-dex-filter="target" type="button" class="dex-filter-pill pill-outline px-2.5 py-1.5 rounded-full text-[11px] font-medium">
-            ⭐ Target
+            ★ Target
           </button>
         </div>
       </div>
@@ -620,7 +620,7 @@
                 ☆ Specie Target
               </button>
               <button id="sheetTargetReportBtn" type="button" class="pill-inverted px-2.5 py-1 rounded-lg text-[11px] font-semibold">
-                📋 Dove &amp; Quando trovarla
+                ▤ Dove &amp; Quando trovarla
               </button>
             </div>
 
@@ -631,7 +631,7 @@
                 type="button"
                 class="pill-inverted w-full py-2.5 px-3 rounded-xl text-xs font-semibold text-center inline-flex items-center justify-center gap-1.5"
               >
-                <span>📍</span>
+                <span>⌖</span>
                 <span>Ricerca uccello su mappa</span>
               </button>
               <div class="grid grid-cols-2 gap-2">
@@ -1030,10 +1030,10 @@
       <div class="wb-alert-cfg-row">
         <span class="wb-alert-cfg-label">Cosa vuoi ricevere &amp; vedere</span>
         <div class="wb-alert-actions">
-          <button type="button" class="wb-alert-pill active" data-alert-filter="missing">🆕 Lifer in zona</button>
+          <button type="button" class="wb-alert-pill active" data-alert-filter="missing">◈ Lifer in zona</button>
           <button type="button" class="wb-alert-pill" data-alert-filter="rare">◆ Solo Rarità</button>
           <button type="button" class="wb-alert-pill" data-alert-filter="migratory">⇄ Passo / Stag.</button>
-          <button type="button" class="wb-alert-pill" data-alert-filter="target">⭐ Solo Target</button>
+          <button type="button" class="wb-alert-pill" data-alert-filter="target">★ Solo Target</button>
           <button type="button" class="wb-alert-pill" data-alert-filter="all">Tutte</button>
         </div>
       </div>
@@ -1067,18 +1067,18 @@
   <div class="wb-card-panel wb-trip-shell">
     <div class="wb-trip-head">
       <div>
-        <h2 style="font-size:18px;font-weight:800;margin:0;">Programma Uscita</h2>
-        <div id="wbTripStatus" class="wb-trip-sub">Scegli l'uscita e aggiungi gli hotspot come tappe...</div>
+        <h2 style="font-size:18px;font-weight:800;margin:0;letter-spacing:-0.01em;">USCITE // PIANIFICATORE</h2>
+        <div id="wbTripStatus" class="wb-trip-sub">Seleziona uscita, esplora gli hotspot su mappa e componi le tappe</div>
       </div>
       <div class="wb-trip-actions">
-        <button id="wbTripAutoBtn" type="button" class="wb-trip-pill active">✨ Auto-componi</button>
-        <button id="wbTripRefreshBtn" type="button" class="wb-trip-pill">↻ Aggiorna spot</button>
+        <button id="wbTripAutoBtn" type="button" class="wb-trip-pill active">◈ Auto-componi</button>
+        <button id="wbTripRefreshBtn" type="button" class="wb-trip-pill">↻ Aggiorna</button>
       </div>
     </div>
 
     <div class="wb-trip-cfg">
       <div class="wb-trip-cfg-row">
-        <span class="wb-trip-cfg-label">Quando</span>
+        <span class="wb-trip-cfg-label">QUANDO</span>
         <div class="wb-trip-actions">
           <button type="button" class="wb-trip-pill" data-trip-day="oggi">Oggi</button>
           <button type="button" class="wb-trip-pill" data-trip-day="domani">Domani</button>
@@ -1086,17 +1086,17 @@
         </div>
       </div>
       <div class="wb-trip-cfg-row">
-        <span class="wb-trip-cfg-label">Tipo di uscita</span>
+        <span class="wb-trip-cfg-label">FASCIA</span>
         <div class="wb-trip-actions">
-          <button type="button" class="wb-trip-pill active" data-trip-slot="alba">🌅 Alba</button>
-          <button type="button" class="wb-trip-pill" data-trip-slot="mattina">☀️ Mattina</button>
-          <button type="button" class="wb-trip-pill" data-trip-slot="pomeriggio">🌤️ Pomeriggio</button>
-          <button type="button" class="wb-trip-pill" data-trip-slot="tramonto">🌇 Tramonto</button>
-          <button type="button" class="wb-trip-pill" data-trip-slot="giornata">🗓️ Giornata</button>
+          <button type="button" class="wb-trip-pill active" data-trip-slot="alba">◔ Alba</button>
+          <button type="button" class="wb-trip-pill" data-trip-slot="mattina">◐ Mattina</button>
+          <button type="button" class="wb-trip-pill" data-trip-slot="pomeriggio">◑ Pomeriggio</button>
+          <button type="button" class="wb-trip-pill" data-trip-slot="tramonto">◕ Tramonto</button>
+          <button type="button" class="wb-trip-pill" data-trip-slot="giornata">◉ Giornata</button>
         </div>
       </div>
       <div class="wb-trip-cfg-row">
-        <span class="wb-trip-cfg-label">Raggio</span>
+        <span class="wb-trip-cfg-label">RAGGIO</span>
         <div class="wb-trip-actions">
           <button type="button" class="wb-trip-pill" data-trip-radius="25">25 km</button>
           <button type="button" class="wb-trip-pill active" data-trip-radius="50">50 km</button>
@@ -1104,26 +1104,38 @@
         </div>
       </div>
       <div class="wb-trip-cfg-row">
-        <span class="wb-trip-cfg-label">Obiettivo</span>
+        <span class="wb-trip-cfg-label">OBIETTIVO</span>
         <div class="wb-trip-actions">
-          <button type="button" class="wb-trip-pill active" data-trip-goal="target_lifer">⭐ Target + Lifer</button>
-          <button type="button" class="wb-trip-pill" data-trip-goal="target">⭐ Solo Target</button>
+          <button type="button" class="wb-trip-pill active" data-trip-goal="target_lifer">★ Target + Lifer</button>
+          <button type="button" class="wb-trip-pill" data-trip-goal="target">★ Solo Target</button>
           <button type="button" class="wb-trip-pill" data-trip-goal="rare">◆ Rarità</button>
-          <button type="button" class="wb-trip-pill" data-trip-goal="all">🌿 Tutti hotspot</button>
+          <button type="button" class="wb-trip-pill" data-trip-goal="all">◇ Tutti hotspot</button>
         </div>
       </div>
     </div>
 
-    <div id="wbTripMeteo" class="wb-trip-meteo">Caricamento condizioni uscita...</div>
+    <div id="wbTripMeteo" class="wb-trip-meteo">Caricamento dati meteo...</div>
+
+    <!-- Mappa interattiva (stile unificato WatchBirding) -->
+    <div class="wb-trip-map-wrap">
+      <div class="wb-trip-map-bar">
+        <span class="wb-trip-sub">MAPPA HOTSPOT &amp; TRACCIATO TAPPE</span>
+        <div class="wb-trip-actions">
+          <button type="button" class="wb-trip-pill active" data-trip-layer="osm">Mappa</button>
+          <button type="button" class="wb-trip-pill" data-trip-layer="sat">Satellite</button>
+        </div>
+      </div>
+      <div id="wbTripMap" class="wb-trip-map-canvas"></div>
+    </div>
 
     <div class="wb-trip-plan-box">
       <div class="wb-trip-plan-head">
         <div>
-          <div style="font-size:13.5px;font-weight:800;">🧭 Il tuo itinerario</div>
+          <div style="font-size:13px;font-weight:800;letter-spacing:0.02em;text-transform:uppercase;">⌖ Itinerario Programmato</div>
           <div id="wbTripPlanSummary" class="wb-trip-sub">Nessuna tappa scelta</div>
         </div>
         <div class="wb-trip-actions">
-          <a id="wbTripGmapsBtn" href="#" target="_blank" rel="noopener noreferrer" class="wb-trip-btn primary hidden">🗺️ Avvia su Google Maps</a>
+          <a id="wbTripGmapsBtn" href="#" target="_blank" rel="noopener noreferrer" class="wb-trip-btn primary hidden">⌖ Avvia Maps ↗</a>
           <button id="wbTripClearBtn" type="button" class="wb-trip-btn">✕ Svuota</button>
         </div>
       </div>
@@ -1131,7 +1143,7 @@
     </div>
 
     <div>
-      <div style="font-size:13px;font-weight:800;margin-bottom:8px;">📍 Spot &amp; Hotspot suggeriti vicino a te</div>
+      <div style="font-size:12.5px;font-weight:800;letter-spacing:0.03em;text-transform:uppercase;margin-bottom:8px;">⌖ Spot &amp; Hotspot Suggeriti</div>
       <div id="wbTripSpotsList" class="wb-trip-list"></div>
     </div>
   </div>
@@ -1286,7 +1298,7 @@
     <div class="wb-schede-auth">
       <input id="wbSchedeCodeInput" type="password" class="wb-schede-code-in" placeholder="Inserisci codice personale..." autocomplete="off" />
       <button id="wbSchedeUnlockBtn" type="button" class="wb-map-pill active">Sblocca</button>
-      <button id="wbSchedeLockBtn" type="button" class="wb-map-pill hidden">🔒 Blocca &amp; svuota cache</button>
+      <button id="wbSchedeLockBtn" type="button" class="wb-map-pill hidden">⛨ Blocca &amp; svuota cache</button>
     </div>
     <div id="wbSchedeAuthStatus" style="font-size:11px;opacity:.7;margin-top:6px;font-family:monospace;">Immagini protette (non caricate in cache).</div>
 

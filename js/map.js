@@ -91,7 +91,7 @@
       ? `<button type="button" onclick="window.openStickerSheet && window.openStickerSheet('${sp.code}','dex')" style="padding:5px 10px;border-radius:999px;border:none;background:#181817;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">Apri nel BirdDex</button>`
       : '';
     const mapsBtn = hasCoords
-      ? `<a href="${buildExternalMapsUrl(nLat, nLon)}" target="_blank" rel="noopener noreferrer" style="padding:5px 10px;border-radius:999px;border:1px solid #181817;background:#fff;color:#181817;font-size:11px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">🗺️ Apri su Maps</a>`
+      ? `<a href="${buildExternalMapsUrl(nLat, nLon)}" target="_blank" rel="noopener noreferrer" style="padding:5px 10px;border-radius:999px;border:1px solid #181817;background:#fff;color:#181817;font-size:11px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">⌖ Apri su Maps ↗</a>`
       : '';
 
     return `
@@ -99,9 +99,9 @@
         ${extraBadge ? `<div style="font-size:10px;font-weight:800;color:#15803d;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px;">${extraBadge}</div>` : ''}
         <div style="font-weight:700;font-size:13px;">${sp ? sp.it : title}</div>
         <div style="font-size:11px;font-style:italic;opacity:.7;">${sp ? sp.sci : ''}</div>
-        <div style="font-size:11px;margin-top:4px;">📍 ${loc || 'Località sconosciuta'}</div>
-        ${distStr ? `<div style="font-size:11px;opacity:.85;">📏 ${distStr}</div>` : ''}
-        <div style="font-size:11px;opacity:.8;">📅 ${date || ''}${count ? ` · ${count} ind.` : ''}</div>
+        <div style="font-size:11px;margin-top:4px;">⌖ ${loc || 'Località sconosciuta'}</div>
+        ${distStr ? `<div style="font-size:11px;opacity:.85;">↔ ${distStr}</div>` : ''}
+        <div style="font-size:11px;opacity:.8;">◷ ${date || ''}${count ? ` · ${count} ind.` : ''}</div>
         ${(openBtn || mapsBtn) ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${openBtn}${mapsBtn}</div>` : ''}
       </div>
     `;
@@ -208,7 +208,7 @@
     try {
       if (activeRange === 'week' || activeRange === 'month') {
         if (!ebirdKey) {
-          statusEl.textContent = 'Inserisci la chiave API eBird (icona ⚙️ in alto) per 7g / 30g.';
+          statusEl.textContent = 'Inserisci la chiave API eBird (icona ⚙ in alto) per 7g / 30g.';
           if (cfgBox) cfgBox.classList.add('open');
           return;
         }
@@ -324,7 +324,7 @@
     markersLayer.clearLayers();
     const ebirdKey = (localStorage.getItem(EBIRD_KEY_STORAGE) || '').trim();
     if (!ebirdKey) {
-      statusEl.textContent = 'Inserisci la chiave API eBird (icona ⚙️ in alto) per gli avvistamenti live.';
+      statusEl.textContent = 'Inserisci la chiave API eBird (icona ⚙ in alto) per gli avvistamenti live.';
       cfgBox.classList.add('open');
       return;
     }

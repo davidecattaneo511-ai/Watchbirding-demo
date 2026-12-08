@@ -277,24 +277,24 @@
     bodyEl.innerHTML = `
       <div class="wb-target-actions-row">
         <button type="button" id="wbTargetModalStarBtn" class="${isTarget ? 'pill-inverted' : 'pill-outline'} px-3 py-1.5 rounded-xl text-xs font-semibold">
-          ${isTarget ? '⭐ Specie Target attiva' : '☆ Segna come Target'}
+          ${isTarget ? '★ Specie Target attiva' : '☆ Segna come Target'}
         </button>
         <button type="button" id="wbTargetModalAudioBtn" class="pill-outline px-3 py-1.5 rounded-xl text-xs font-semibold">
           ▶ Ascolta canto/verso
         </button>
         <button type="button" id="wbTargetModalMapBtn" class="pill-outline px-3 py-1.5 rounded-xl text-xs font-semibold">
-          📍 Apri su Mappa
+          ⌖ Apri su Mappa
         </button>
       </div>
 
       <div class="wb-target-card">
-        <div class="wb-target-card-title">📍 Dove trovarla (segnalazioni recenti + habitat)</div>
+        <div class="wb-target-card-title">⌖ Dove trovarla (segnalazioni recenti + habitat)</div>
         <div class="text-xs text-muted-theme mb-2"><strong>Habitat chiave:</strong> ${esc(sp.habitat || 'Vedi scheda habitat')}</div>
         <div id="wbTargetSpotsList" class="text-xs text-muted-theme">Ricerca avvistamenti reali entro 80 km...</div>
       </div>
 
       <div class="wb-target-card">
-        <div class="wb-target-card-title">🕐 Quando cercarla (mesi &amp; orari migliori)</div>
+        <div class="wb-target-card-title">◷ Quando cercarla (mesi &amp; orari migliori)</div>
         <div class="text-xs leading-relaxed">
           <div><strong>Periodo migliore:</strong> ${esc(advice.monthsText)}</div>
           <div class="mt-1"><strong>Fascia oraria ideale:</strong> <span class="font-semibold">${esc(advice.bestHours)}</span></div>
@@ -303,7 +303,7 @@
       </div>
 
       <div class="wb-target-card">
-        <div class="wb-target-card-title">🔭 Come avvistarla sul campo</div>
+        <div class="wb-target-card-title">◎ Come avvistarla sul campo</div>
         <ul class="wb-target-ul">
           ${advice.tactics.map(t => `<li>${esc(t)}</li>`).join('')}
           ${sp.lengthCm ? `<li>Taglia indicativa: <strong>${esc(sp.lengthCm)} cm</strong>${sp.rarity ? ` · Rarità: <strong>${esc(sp.rarity)}</strong>` : ''}.</li>` : ''}
@@ -311,7 +311,7 @@
       </div>
 
       <div class="wb-target-card">
-        <div class="wb-target-card-title">🌿 Best Practices &amp; Etica</div>
+        <div class="wb-target-card-title">§ Best Practices &amp; Etica</div>
         <ul class="wb-target-ul">
           ${advice.ethics.map(e => `<li>${esc(e)}</li>`).join('')}
         </ul>
@@ -326,9 +326,9 @@
         if (typeof toggleTargetSpecies !== 'function') return;
         const nowTarget = toggleTargetSpecies(sp);
         starBtn.className = `${nowTarget ? 'pill-inverted' : 'pill-outline'} px-3 py-1.5 rounded-xl text-xs font-semibold`;
-        starBtn.textContent = nowTarget ? '⭐ Specie Target attiva' : '☆ Segna come Target';
+        starBtn.textContent = nowTarget ? '★ Specie Target attiva' : '☆ Segna come Target';
         if (typeof showToast === 'function') {
-          showToast(nowTarget ? `⭐ ${sp.it} aggiunta alle Specie Target` : `${sp.it} rimossa dalle Specie Target`);
+          showToast(nowTarget ? `★ ${sp.it} aggiunta alle Specie Target` : `${sp.it} rimossa dalle Specie Target`);
         }
       };
     }
@@ -373,7 +373,7 @@
             <div class="font-semibold truncate">${esc(s.loc)}</div>
             <div class="text-[11px] text-muted-theme">${Math.round(s.dist)} km (~${driveMin} min) · ${esc(s.date)} · ${esc(s.source)}${s.hits > 1 ? ` · ${s.hits} seg.` : ''}</div>
           </div>
-          <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" class="pill-outline px-2 py-1 rounded-lg text-[11px] font-semibold shrink-0">🗺️ Mappa</a>
+          <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" class="pill-outline px-2 py-1 rounded-lg text-[11px] font-semibold shrink-0">⌖ Mappa ↗</a>
         </div>
       `;
     }).join('');
@@ -385,12 +385,12 @@
     if (!sp) return;
     const isT = typeof isTargetSpecies === 'function' ? isTargetSpecies(sp) : false;
     if (toggleBtn) {
-      toggleBtn.textContent = isT ? '⭐ Target attiva' : '☆ Specie Target';
+      toggleBtn.textContent = isT ? '★ Target attiva' : '☆ Specie Target';
       toggleBtn.classList.toggle('pill-inverted', isT);
       toggleBtn.classList.toggle('pill-outline', !isT);
     }
     if (reportBtn) {
-      reportBtn.textContent = isT ? '📋 Report Target' : '📋 Dove & Quando trovarla';
+      reportBtn.textContent = isT ? '▤ Report Target' : '▤ Dove & Quando trovarla';
     }
   }
 
@@ -401,7 +401,7 @@
     const added = toggleTargetSpecies(sp);
     syncSheetTargetButtons(sp);
     if (typeof showToast === 'function') {
-      showToast(added ? `⭐ ${sp.it} aggiunta alle Specie Target` : `${sp.it} rimossa dalle Specie Target`);
+      showToast(added ? `★ ${sp.it} aggiunta alle Specie Target` : `${sp.it} rimossa dalle Specie Target`);
     }
   });
 
