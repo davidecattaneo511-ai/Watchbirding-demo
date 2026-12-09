@@ -334,6 +334,7 @@
   function renderAlertCardHtml(item, isTopLifer) {
     const sp = item.sp;
     const isUnread = (item.isMissing || item.isTarget) && !seenAlertKeys.has(item.alertKey);
+    const guideRef = typeof getGuideRef === 'function' ? getGuideRef(sp) : null;
     const imgHtml = typeof buildStickerImgHTML === 'function'
       ? buildStickerImgHTML(sp, '', '')
       : `<span>${esc(String(sp.it || '').slice(0, 2))}</span>`;
@@ -354,6 +355,7 @@
               ${item.isRare ? '<span class="wb-alert-badge is-rare">RARITÀ</span>' : ''}
               ${item.isMissing ? `<span class="wb-alert-badge is-missing">${item.distKm <= 50 ? '◈ LIFER ≤50km' : '★ MANCANTE'}</span>` : ''}
               ${item.isMigratory ? `<span class="wb-alert-badge">${esc(sp.fenologia || 'Passo/Stag.')}</span>` : ''}
+              ${guideRef && guideRef.hasRef ? `<span class="wb-alert-badge">${esc(guideRef.label)}</span>` : ''}
             </div>
           </div>
           <div class="wb-alert-meta">
@@ -588,6 +590,10 @@
     const targetSet = typeof getTargetSet === 'function' ? getTargetSet() : new Set();
     alertsData.forEach(item => { item.isTarget = targetSet.has(item.sciKey); });
     renderAlertsList();
+  });
+
+  window.addEventListener('wb:guida-updated', () => {
+    if (alertsData.length) renderAlertsList();
   });
 
   // Controllo silenzioso in background all'avvio senza forzare popup GPS

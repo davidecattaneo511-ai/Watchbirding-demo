@@ -498,6 +498,30 @@
               Passeriformes · Muscicapidae
             </div>
 
+            <!-- Indice Rapido Guida Cartacea (Ricca 4ª ed.) -->
+            <div id="sheetGuideRow" class="surface-bg border border-theme rounded-xl px-3 py-2 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="font-mono-tech text-[10px] font-bold px-1.5 py-0.5 rounded-md pill-outline shrink-0">GUIDA</span>
+                  <span id="sheetGuideText" class="font-mono-tech text-[11px] font-semibold truncate">Ricca 4ª ed. · pag. —</span>
+                </div>
+                <button
+                  id="sheetGuideEditBtn"
+                  type="button"
+                  class="pill-outline px-2 py-0.5 rounded-lg font-mono-tech text-[10px] font-semibold shrink-0"
+                  title="Imposta numero di pagina o tavola nella Guida Ricca 4ª ed."
+                >
+                  ✎ Pag.
+                </button>
+              </div>
+              <form id="sheetGuideEditForm" class="hidden flex items-center gap-1.5 flex-wrap pt-1 border-t border-theme">
+                <input id="sheetGuidePageIn" type="text" inputmode="text" placeholder="Pag. (es. 276)" class="w-24 surface-bg border border-theme rounded-lg px-2 py-1 text-[11px] font-mono-tech focus:outline-none" />
+                <input id="sheetGuidePlateIn" type="text" inputmode="text" placeholder="Tav. (opz.)" class="w-24 surface-bg border border-theme rounded-lg px-2 py-1 text-[11px] font-mono-tech focus:outline-none" />
+                <button type="submit" class="pill-inverted px-2.5 py-1 rounded-lg text-[11px] font-semibold">Salva</button>
+                <button id="sheetGuideCancelBtn" type="button" class="pill-outline px-2 py-1 rounded-lg text-[11px]">✕</button>
+              </form>
+            </div>
+
             <!-- Pokédex Bird Cry Player -->
             <div class="surface-bg border border-theme rounded-xl px-3 py-2 flex items-center justify-between gap-2.5">
               <div class="flex items-center gap-2.5 min-w-0">
@@ -814,6 +838,32 @@
         <p id="xcApiKeyStatus" class="hidden font-mono-tech text-[10px]"></p>
         <p class="font-mono-tech text-[10px] text-muted-theme">
           Ottieni la tua chiave gratuita su <a href="https://xeno-canto.org/account" target="_blank" rel="noopener noreferrer" class="underline">xeno-canto.org/account</a>. Senza chiave usa iNaturalist (Research Grade).
+        </p>
+      </div>
+
+      <!-- Guida Cartacea: Ricca 4ª ed. (Tabella personale nome scientifico -> pagina / tavola) -->
+      <div class="surface-bg border border-theme rounded-2xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold">Guida Ricca 4ª ed. · Indice Pagine</span>
+          <span class="font-mono-tech text-[9.5px] text-muted-theme">Locale</span>
+        </div>
+        <p id="wbGuidaCountText" class="text-[11px] text-muted-theme">
+          0 specie mappate nella tua tabella personale
+        </p>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <label class="pill-inverted px-2.5 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer">
+            <input id="wbGuidaImportInput" type="file" accept=".csv,.tsv,.txt,.json,text/csv,application/json" class="hidden" />
+            Importa CSV / JSON
+          </label>
+          <button id="wbGuidaExportBtn" type="button" class="pill-outline px-2.5 py-1.5 rounded-xl text-[11px] font-medium">
+            Esporta JSON
+          </button>
+          <button id="wbGuidaClearBtn" type="button" class="pill-outline px-2.5 py-1.5 rounded-xl text-[11px] font-medium text-muted-theme">
+            Svuota
+          </button>
+        </div>
+        <p class="font-mono-tech text-[10px] text-muted-theme">
+          Formato CSV: <code>nome_scientifico,pagina,tavola</code> (oppure modifica direttamente dalla scheda specie).
         </p>
       </div>
     </div>
@@ -1484,14 +1534,15 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script src="./js/core.js?v=20261208-1"></script>
-  <script src="./js/birddex.js?v=20261208-1"></script>
-  <script src="./js/targets.js?v=20261208-1"></script>
+  <script src="./js/guida.js?v=20261209-1"></script>
+  <script src="./js/birddex.js?v=20261209-1"></script>
+  <script src="./js/targets.js?v=20261209-1"></script>
   <script src="./js/scanner.js?v=20261203-2"></script>
   <script src="./js/nav.js?v=20261204-1"></script>
   <script src="./js/radio.js?v=20261203-2"></script>
   <script src="./js/radar.js?v=20261203-7"></script>
   <script src="./js/migrazioni.js?v=20261203-10"></script>
-  <script src="./js/allerte.js?v=20261208-1"></script>
+  <script src="./js/allerte.js?v=20261209-1"></script>
   <script src="./js/uscita.js?v=20261208-1"></script>
   <script src="./js/map.js?v=20261203-2"></script>
   <script src="./js/squadra.js?v=20261203-2"></script>

@@ -3,6 +3,7 @@
 /* === SPECIE TARGET & REPORT DETTAGLIATO SUL CAMPO === */
 (function initWatchBirdingTargets() {
   const MODAL_ID = 'wbTargetReportModal';
+  let activeReportSp = null;
 
   function esc(s) {
     return typeof escapeHtml === 'function' ? escapeHtml(s) : String(s ?? '');
@@ -247,12 +248,29 @@
     return modal;
   }
 
+  function syncTargetGuideRow(sp) {
+    const txt = document.getElementById('wbTargetGuideText');
+    const form = document.getElementById('wbTargetGuideForm');
+    const pageIn = document.getElementById('wbTargetGuidePageIn');
+    const plateIn = document.getElementById('wbTargetGuidePlateIn');
+    if (!txt || !sp) return;
+    const ref = typeof getGuideRef === 'function'
+      ? getGuideRef(sp)
+      : { page: '', plate: '', hasRef: false, label: 'Ricca 4ª ed. · pag. —' };
+    txt.textContent = ref.label;
+    txt.classList.toggle('text-muted-theme', !ref.hasRef);
+    if (form) form.classList.add('hidden');
+    if (pageIn) pageIn.value = ref.page || '';
+    if (plateIn) plateIn.value = ref.plate || '';
+  }
+
   async function openTargetReport(codeOrSp) {
     const sp = typeof codeOrSp === 'string'
       ? (typeof getSpeciesByCode === 'function' ? getSpeciesByCode(codeOrSp) : null) ||
         (typeof findSpeciesBySci === 'function' ? findSpeciesBySci(codeOrSp) : null)
       : codeOrSp;
     if (!sp) return;
+    activeReportSp = sp;
 
     const modal = ensureModalEl();
     const headLeft = document.getElementById('wbTargetHeadLeft');
@@ -288,6 +306,22 @@
       </div>
 
       <div class="wb-target-card">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="font-mono-tech text-[10px] font-bold px-1.5 py-0.5 rounded-md pill-outline shrink-0">GUIDA</span>
+            <span id="wbTargetGuideText" class="font-mono-tech text-xs font-semibold truncate">Ricca 4ª ed. · pag. —</span>
+          </div>
+          <button type="button" id="wbTargetGuideEditBtn" class="pill-outline px-2 py-0.5 rounded-lg font-mono-tech text-[10px] font-semibold shrink-0">✎ Pag.</button>
+        </div>
+        <form id="wbTargetGuideForm" class="hidden flex items-center gap-1.5 flex-wrap pt-2 mt-2 border-t border-theme">
+          <input id="wbTargetGuidePageIn" type="text" inputmode="text" placeholder="Pag. (es. 276)" class="w-24 surface-bg border border-theme rounded-lg px-2 py-1 text-[11px] font-mono-tech focus:outline-none" />
+          <input id="wbTargetGuidePlateIn" type="text" inputmode="text" placeholder="Tav. (opz.)" class="w-24 surface-bg border border-theme rounded-lg px-2 py-1 text-[11px] font-mono-tech focus:outline-none" />
+          <button type="submit" class="pill-inverted px-2.5 py-1 rounded-lg text-[11px] font-semibold">Salva</button>
+          <button type="button" id="wbTargetGuideCancelBtn" class="pill-outline px-2 py-1 rounded-lg text-[11px]">✕</button>
+        </form>
+      </div>
+
+      <div class="wb-target-card">
         <div class="wb-target-card-title">⌖ Dove trovarla (segnalazioni recenti + habitat)</div>
         <div class="text-xs text-muted-theme mb-2"><strong>Habitat chiave:</strong> ${esc(sp.habitat || 'Vedi scheda habitat')}</div>
         <div id="wbTargetSpotsList" class="text-xs text-muted-theme">Ricerca avvistamenti reali entro 80 km...</div>
@@ -319,6 +353,38 @@
     `;
 
     modal.classList.remove('hidden');
+    syncTargetGuideRow(sp);
+
+    const guideEditBtn = document.getElementById('wbTargetGuideEditBtn');
+    const guideCancelBtn = document.getElementById('wbTargetGuideCancelBtn');
+    const guideForm = document.getElementById('wbTargetGuideForm');
+    if (guideEditBtn && guideForm) {
+      guideEditBtn.onclick = () => {
+        const willOpen = guideForm.classList.contains('hidden');
+        guideForm.classList.toggle('hidden', !willOpen);
+        if (willOpen) {
+          const pageIn = document.getElementById('wbTargetGuidePageIn');
+          if (pageIn) { pageIn.focus(); pageIn.select(); }
+        }
+      };
+    }
+    if (guideCancelBtn && guideForm) {
+      guideCancelBtn.onclick = () => guideForm.classList.add('hidden');
+    }
+    if (guideForm) {
+      guideForm.onsubmit = (e) => {
+        e.preventDefault();
+        if (typeof setGuideRef !== 'function') return;
+        const page = document.getElementById('wbTargetGuidePageIn')?.value || '';
+        const plate = document.getElementById('wbTargetGuidePlateIn')?.value || '';
+        setGuideRef(sp, page, plate);
+        guideForm.classList.add('hidden');
+        if (typeof showToast === 'function') {
+          const ref = typeof getGuideRef === 'function' ? getGuideRef(sp) : null;
+          showToast(ref && ref.hasRef ? `Salvato: ${ref.label}` : 'Riferimento guida rimosso');
+        }
+      };
+    }
 
     const starBtn = document.getElementById('wbTargetModalStarBtn');
     if (starBtn) {
@@ -419,6 +485,13 @@
     const code = typeof state !== 'undefined' ? state.activeSheetCode : null;
     const sp = code && typeof findSpeciesAnywhere === 'function' ? findSpeciesAnywhere(code) : null;
     if (sp) syncSheetTargetButtons(sp);
+  });
+
+  window.addEventListener('wb:guida-updated', () => {
+    const modal = document.getElementById(MODAL_ID);
+    if (modal && !modal.classList.contains('hidden') && activeReportSp) {
+      syncTargetGuideRow(activeReportSp);
+    }
   });
 
   window.wbTargets = {

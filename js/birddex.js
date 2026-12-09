@@ -1227,6 +1227,7 @@ function renderAggregatedLog(aggregated) {
     const lifer = isSpeciesLifer(sp);
     const expanded = state.expandedLogs.has(sp.code);
     const visitsLabel = item.visitCount === 1 ? '1 presenza' : `${item.visitCount} presenze`;
+    const guideRef = typeof getGuideRef === 'function' ? getGuideRef(sp) : null;
 
     return `
       <div id="log-row-${escapeHtml(sp.code)}" class="surface-bg border border-theme rounded-2xl overflow-hidden transition-colors">
@@ -1263,6 +1264,7 @@ function renderAggregatedLog(aggregated) {
                 <span>Presenza ${formatDuration(item.totalPresenceSec)}</span>
                 <span>·</span>
                 <span>Canto ${formatDuration(item.totalActiveSec)}</span>
+                ${guideRef && guideRef.hasRef ? `<span>·</span><span>${escapeHtml(guideRef.label)}</span>` : ''}
               </div>
             </div>
 
@@ -1419,6 +1421,7 @@ function renderBirdDex(resetLimit = false) {
     const seen = isSpeciesInLifeList(sp);
     const heard = heardCodes.has(sp.code);
     const isTarget = targetSet.has(normSci(sp.sci));
+    const guideRef = typeof getGuideRef === 'function' ? getGuideRef(sp) : null;
     const imgExtra = seen ? 'w-20 h-20 sm:w-24 sm:h-24' : 'w-20 h-20 sm:w-24 sm:h-24 dex-silhouette';
 
     return `
@@ -1448,7 +1451,7 @@ function renderBirdDex(resetLimit = false) {
           <div class="text-[10px] italic text-muted-theme truncate">${escapeHtml(sp.sci)}</div>
           <div class="pt-1.5 mt-1 border-t border-theme flex items-center justify-between font-mono-tech text-[9.5px] text-muted-theme gap-1">
             <span class="truncate">${escapeHtml(sp.group || sp.family || '')}</span>
-            <span class="shrink-0">${sp.lengthCm ? `${sp.lengthCm} cm` : '—'}</span>
+            <span class="shrink-0">${guideRef && guideRef.hasRef ? `${escapeHtml(guideRef.shortLabel)} · ` : ''}${sp.lengthCm ? `${sp.lengthCm} cm` : '—'}</span>
           </div>
         </div>
       </button>
@@ -1751,6 +1754,25 @@ function renderSheetHeroSticker(sp) {
   }
 }
 
+function syncSheetGuideRow(sp) {
+  const row = document.getElementById('sheetGuideRow');
+  const txt = document.getElementById('sheetGuideText');
+  const form = document.getElementById('sheetGuideEditForm');
+  const pageIn = document.getElementById('sheetGuidePageIn');
+  const plateIn = document.getElementById('sheetGuidePlateIn');
+  if (!row || !txt || !sp) return;
+
+  const ref = typeof getGuideRef === 'function'
+    ? getGuideRef(sp)
+    : { page: '', plate: '', hasRef: false, label: 'Ricca 4ª ed. · pag. —' };
+
+  txt.textContent = ref.label;
+  txt.classList.toggle('text-muted-theme', !ref.hasRef);
+  if (form) form.classList.add('hidden');
+  if (pageIn) pageIn.value = ref.page || '';
+  if (plateIn) plateIn.value = ref.plate || '';
+}
+
 function populateStickerSheet(sp, triggerAudio = false) {
   if (!sp) return;
   const isDex = state.activeSheetMode === 'dex';
@@ -1805,6 +1827,9 @@ function populateStickerSheet(sp, triggerAudio = false) {
   // Tassonomia pulita (usa sempre il gruppo italiano del CSV, senza codici sticker interni)
   const taxParts = [sp.order, sp.group || sp.family].filter(Boolean);
   setEl('sheetTaxonomy', taxParts.join(' · ') || 'Aves');
+
+  // Indice rapido Guida Ricca 4ª ed.
+  syncSheetGuideRow(sp);
 
   // Voce BirdDex (descrizione + pulsante MP3 solo per Nazionale #001-#337)
   const dexEntryBox = document.getElementById('sheetDexEntryBox');
@@ -2864,6 +2889,46 @@ window.addEventListener('wb:lifelist-updated', () => {
 
 window.addEventListener('wb:targets-updated', () => {
   renderBirdDex(false);
+});
+
+window.addEventListener('wb:guida-updated', () => {
+  if (state.activeSheetCode) {
+    const activeSp = findSpeciesAnywhere(state.activeSheetCode);
+    if (activeSp) syncSheetGuideRow(activeSp);
+  }
+  renderLiveView();
+  if (state.activeView === 'dex') renderBirdDex(false);
+});
+
+document.getElementById('sheetGuideEditBtn')?.addEventListener('click', () => {
+  const form = document.getElementById('sheetGuideEditForm');
+  const pageIn = document.getElementById('sheetGuidePageIn');
+  if (!form) return;
+  const willOpen = form.classList.contains('hidden');
+  form.classList.toggle('hidden', !willOpen);
+  if (willOpen && pageIn) {
+    pageIn.focus();
+    pageIn.select();
+  }
+});
+
+document.getElementById('sheetGuideCancelBtn')?.addEventListener('click', () => {
+  document.getElementById('sheetGuideEditForm')?.classList.add('hidden');
+});
+
+document.getElementById('sheetGuideEditForm')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!state.activeSheetCode || typeof setGuideRef !== 'function') return;
+  const sp = findSpeciesAnywhere(state.activeSheetCode);
+  if (!sp) return;
+  const page = document.getElementById('sheetGuidePageIn')?.value || '';
+  const plate = document.getElementById('sheetGuidePlateIn')?.value || '';
+  setGuideRef(sp, page, plate);
+  document.getElementById('sheetGuideEditForm')?.classList.add('hidden');
+  if (typeof showToast === 'function') {
+    const ref = typeof getGuideRef === 'function' ? getGuideRef(sp) : null;
+    showToast(ref && ref.hasRef ? `Salvato: ${ref.label}` : 'Riferimento guida rimosso');
+  }
 });
 
 window.openStickerSheet = openStickerSheet;
