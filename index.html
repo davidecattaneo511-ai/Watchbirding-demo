@@ -35,6 +35,7 @@
   <link rel="stylesheet" href="./css/medaglie.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/phylo.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/schede.css?v=20261203-1" />
+  <link rel="stylesheet" href="./css/birdex.css?v=20261210-1" />
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- ==================== HEADER ==================== -->
@@ -1062,6 +1063,48 @@
   </div>
 </section>
 
+<section id="wbViewBirdex" class="wb-extra-view">
+  <div class="wb-card-panel wb-bx-shell">
+    <div class="wb-bx-head">
+      <div class="wb-bx-title-wrap">
+        <h2 style="font-size:18px;font-weight:800;margin:0;">Birdex</h2>
+        <span id="wbBxCreditsBadge" class="wb-bx-credits" title="Caratteri residui su ElevenLabs">EL: —</span>
+      </div>
+      <div class="wb-bx-actions">
+        <button id="wbBxVoiceToggleBtn" type="button" class="wb-bx-pill">♪ Voce OFF</button>
+        <button id="wbBxCfgBtn" type="button" class="wb-bx-pill">⚙ API</button>
+        <button id="wbBxClearBtn" type="button" class="wb-bx-pill">Pulisci</button>
+      </div>
+    </div>
+
+    <div id="wbBxLowBanner" class="wb-bx-low-banner hidden"></div>
+
+    <div id="wbBxCfgBox" class="wb-bx-cfg hidden">
+      <div class="wb-bx-sub">Chiavi salvate solo in locale nel browser (localStorage).</div>
+      <div class="wb-bx-cfg-row">
+        <input id="wbBxGeminiIn" type="password" class="wb-bx-input" placeholder="Gemini API Key (riusa Scanner se già inserita)" />
+        <input id="wbBxElevenIn" type="password" class="wb-bx-input" placeholder="ElevenLabs API Key (per voce v4)" />
+        <button id="wbBxSaveCfgBtn" type="button" class="wb-bx-pill active">Salva</button>
+      </div>
+    </div>
+
+    <div class="wb-bx-chips">
+      <button type="button" class="wb-bx-chip" data-bx-prompt="Cosa c'è di interessante in zona oggi?">Avvistamenti oggi in zona</button>
+      <button type="button" class="wb-bx-chip" data-bx-prompt="Quali specie mancano alla Life List entro 50 km?">Lifer entro 50 km</button>
+      <button type="button" class="wb-bx-chip" data-bx-prompt="Analizza le rilevazioni acustiche della sessione Live.">Analisi Sonar Live</button>
+      <button type="button" class="wb-bx-chip" data-bx-prompt="Dati su Tarabuso, dove cercarlo e pagina sulla Guida.">Scheda Tarabuso + Guida</button>
+    </div>
+
+    <div id="wbBxMessages" class="wb-bx-messages" aria-live="polite"></div>
+
+    <form id="wbBxForm" class="wb-bx-compose">
+      <button id="wbBxMicBtn" type="button" class="wb-bx-pill hidden" title="Detta domanda vocale" aria-label="Microfono">🎤</button>
+      <input id="wbBxInput" type="text" class="wb-bx-compose-in" placeholder="Chiedi a Birdex (specie, avvistamenti, Guida, meteo)…" autocomplete="off" />
+      <button id="wbBxSendBtn" type="submit" class="wb-bx-send-btn">Invia</button>
+    </form>
+  </div>
+</section>
+
 <section id="wbViewAllerte" class="wb-extra-view">
   <div class="wb-card-panel wb-alert-shell">
     <div class="wb-alert-head">
@@ -1535,10 +1578,11 @@
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script src="./js/core.js?v=20261208-1"></script>
   <script src="./js/guida.js?v=20261209-2"></script>
-  <script src="./js/birddex.js?v=20261209-1"></script>
+  <script src="./js/birddex.js?v=20261210-1"></script>
+  <script src="./js/birdex.js?v=20261210-1"></script>
   <script src="./js/targets.js?v=20261209-1"></script>
   <script src="./js/scanner.js?v=20261203-2"></script>
-  <script src="./js/nav.js?v=20261204-1"></script>
+  <script src="./js/nav.js?v=20261210-1"></script>
   <script src="./js/radio.js?v=20261203-2"></script>
   <script src="./js/radar.js?v=20261203-7"></script>
   <script src="./js/migrazioni.js?v=20261203-10"></script>

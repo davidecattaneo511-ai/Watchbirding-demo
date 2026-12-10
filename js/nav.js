@@ -16,6 +16,7 @@
 
   const mainEl = document.querySelector('main');
   const EXTRA_VIEW_IDS = {
+    birdex: 'wbViewBirdex',
     radar: 'wbViewRadar',
     migrazioni: 'wbViewMigrazioni',
     allerte: 'wbViewAllerte',
@@ -127,6 +128,7 @@
   const tabs = [
     { id: 'sonar',      label: 'Sonar' },
     { id: 'birddex',    label: 'BirdDex' },
+    { id: 'birdex',     label: 'Birdex' },
     { id: 'radar',      label: 'Radar' },
     { id: 'migrazioni', label: 'Migrazioni' },
     { id: 'allerte',    label: 'Allerte' },

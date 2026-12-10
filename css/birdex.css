@@ -1,0 +1,268 @@
+#wbViewBirdex { max-width: 760px; }
+
+.wb-bx-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 70dvh;
+}
+
+.wb-bx-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.wb-bx-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wb-bx-sub {
+  font-size: 11px;
+  opacity: 0.72;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.wb-bx-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.wb-bx-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(24, 24, 23, 0.18);
+  background: transparent;
+  color: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+.wb-bx-pill.active {
+  background: #181817;
+  color: #f5f5f2;
+  border-color: #181817;
+}
+[data-theme="dark"] .wb-bx-pill { border-color: rgba(255, 255, 255, 0.2); }
+[data-theme="dark"] .wb-bx-pill.active {
+  background: #f5f5f2;
+  color: #181817;
+  border-color: #f5f5f2;
+}
+
+.wb-bx-credits {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(24, 24, 23, 0.18);
+  white-space: nowrap;
+}
+[data-theme="dark"] .wb-bx-credits { border-color: rgba(255, 255, 255, 0.2); }
+.wb-bx-credits.is-low {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #dc2626;
+}
+
+.wb-bx-low-banner {
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(220, 38, 38, 0.55);
+  background: rgba(220, 38, 38, 0.08);
+  color: #b91c1c;
+  font-size: 12px;
+  font-weight: 700;
+}
+[data-theme="dark"] .wb-bx-low-banner {
+  background: rgba(220, 38, 38, 0.16);
+  color: #fca5a5;
+}
+
+.wb-bx-cfg {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(24, 24, 23, 0.14);
+  background: rgba(24, 24, 23, 0.025);
+}
+[data-theme="dark"] .wb-bx-cfg {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.035);
+}
+.wb-bx-cfg-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wb-bx-input {
+  flex: 1;
+  min-width: 170px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(24, 24, 23, 0.18);
+  background: transparent;
+  color: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  outline: none;
+}
+[data-theme="dark"] .wb-bx-input { border-color: rgba(255, 255, 255, 0.2); }
+
+.wb-bx-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.wb-bx-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(24, 24, 23, 0.15);
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wb-bx-chip:hover { background: rgba(24, 24, 23, 0.05); }
+[data-theme="dark"] .wb-bx-chip { border-color: rgba(255, 255, 255, 0.18); }
+[data-theme="dark"] .wb-bx-chip:hover { background: rgba(255, 255, 255, 0.07); }
+
+.wb-bx-messages {
+  flex: 1;
+  min-height: 280px;
+  max-height: 55dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(24, 24, 23, 0.12);
+  background: rgba(24, 24, 23, 0.015);
+}
+[data-theme="dark"] .wb-bx-messages {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.wb-bx-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-width: 88%;
+  padding: 10px 13px;
+  border-radius: 16px;
+  font-size: 13px;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.wb-bx-msg.is-user {
+  align-self: flex-end;
+  background: #181817;
+  color: #f5f5f2;
+  border-bottom-right-radius: 4px;
+}
+[data-theme="dark"] .wb-bx-msg.is-user {
+  background: #f5f5f2;
+  color: #181817;
+}
+.wb-bx-msg.is-bot {
+  align-self: flex-start;
+  border: 1px solid rgba(24, 24, 23, 0.14);
+  background: var(--bg, #ffffff);
+  border-bottom-left-radius: 4px;
+}
+[data-theme="dark"] .wb-bx-msg.is-bot {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.wb-bx-msg.is-system {
+  align-self: center;
+  max-width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  opacity: 0.78;
+  padding: 6px 10px;
+}
+
+.wb-bx-msg-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(24, 24, 23, 0.08);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  opacity: 0.78;
+}
+[data-theme="dark"] .wb-bx-msg-foot {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+.wb-bx-speak-btn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.wb-bx-compose {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wb-bx-compose-in {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(24, 24, 23, 0.2);
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  outline: none;
+}
+[data-theme="dark"] .wb-bx-compose-in { border-color: rgba(255, 255, 255, 0.22); }
+.wb-bx-send-btn {
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid #181817;
+  background: #181817;
+  color: #f5f5f2;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+[data-theme="dark"] .wb-bx-send-btn {
+  border-color: #f5f5f2;
+  background: #f5f5f2;
+  color: #181817;
+}
+.wb-bx-send-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
