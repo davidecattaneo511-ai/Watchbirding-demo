@@ -12,14 +12,19 @@
   const messagesEl = document.getElementById('wbBxMessages');
   const formEl = document.getElementById('wbBxForm');
   const inputEl = document.getElementById('wbBxInput');
-  const sendBtn = document.getElementById('wbBxSendBtn');
+  const stageEl = document.getElementById('wbBxStage');
   const orbBtn = document.getElementById('wbBxOrbBtn');
+  const callBtn = document.getElementById('wbBxCallBtn');
+  const drawerBtn = document.getElementById('wbBxDrawerBtn');
+  const drawerEl = document.getElementById('wbBxDrawer');
   const orbIconMic = document.getElementById('wbBxIconMic');
-  const orbIconStop = document.getElementById('wbBxIconStop');
+  const orbBarsEl = document.getElementById('wbBxOrbBars');
   const liveStatusEl = document.getElementById('wbBxLiveStatus');
-  const liveTranscriptEl = document.getElementById('wbBxLiveTranscript');
-  const liveBarsEl = document.getElementById('wbBxLiveBars');
+  const liveCaptionEl = document.getElementById('wbBxLiveCaption');
+  const toolPillEl = document.getElementById('wbBxToolPill');
   const muteToggleBtn = document.getElementById('wbBxVoiceToggleBtn');
+  const volOnIcon = document.getElementById('wbBxVolOn');
+  const volOffIcon = document.getElementById('wbBxVolOff');
   const cfgBtn = document.getElementById('wbBxCfgBtn');
   const cfgBox = document.getElementById('wbBxCfgBox');
   const clearBtn = document.getElementById('wbBxClearBtn');
@@ -59,32 +64,47 @@
   }
 
   function syncMuteUI() {
-    if (!muteToggleBtn) return;
-    muteToggleBtn.classList.toggle('active', !isMuted);
-    muteToggleBtn.textContent = isMuted ? 'AUDIO OFF' : 'AUDIO ON';
+    if (muteToggleBtn) muteToggleBtn.classList.toggle('active', !isMuted);
+    if (volOnIcon) volOnIcon.classList.toggle('hidden', isMuted);
+    if (volOffIcon) volOffIcon.classList.toggle('hidden', !isMuted);
   }
 
-  function syncLiveStageUI(subText = null) {
-    if (orbBtn) {
-      orbBtn.classList.toggle('is-listening', isConnected && agentMode === 'listening');
-      orbBtn.classList.toggle('is-speaking', isConnected && agentMode === 'speaking');
+  function setToolPill(toolName) {
+    if (!toolPillEl) return;
+    if (toolName) {
+      toolPillEl.textContent = `◈ ${toolName}`;
+      toolPillEl.classList.remove('hidden');
+    } else {
+      toolPillEl.classList.add('hidden');
+      toolPillEl.textContent = '';
     }
-    if (orbIconMic && orbIconStop) {
-      const showStop = isConnected || isConnecting;
-      orbIconMic.classList.toggle('hidden', showStop);
-      orbIconStop.classList.toggle('hidden', !showStop);
+  }
+
+  function syncLiveStageUI(captionText = null) {
+    if (stageEl) {
+      stageEl.classList.toggle('is-live', isConnected);
+      stageEl.classList.toggle('is-connecting', isConnecting);
+      stageEl.classList.toggle('is-listening', isConnected && agentMode === 'listening');
+      stageEl.classList.toggle('is-speaking', isConnected && agentMode === 'speaking');
     }
-    if (liveBarsEl) {
-      liveBarsEl.classList.toggle('is-active', isConnected && (agentMode === 'listening' || agentMode === 'speaking'));
+    if (orbIconMic && orbBarsEl) {
+      const showWaves = isConnected || isConnecting;
+      orbIconMic.classList.toggle('hidden', showWaves);
+      orbBarsEl.classList.toggle('hidden', !showWaves);
+    }
+    if (callBtn) {
+      const active = isConnected || isConnecting;
+      callBtn.textContent = isConnecting ? 'CONNESSIONE…' : (isConnected ? '■ CHIUDI LIVE' : '▶ AVVIA LIVE');
+      callBtn.classList.toggle('is-end', active);
     }
     if (liveStatusEl) {
-      if (isConnecting) liveStatusEl.textContent = 'CONNESSIONE A BIRDEX…';
-      else if (isConnected && agentMode === 'speaking') liveStatusEl.textContent = 'BIRDEX LIVE · PARLA (TOCCA PER CHIUDERE)';
-      else if (isConnected) liveStatusEl.textContent = 'BIRDEX LIVE · IN ASCOLTO (TOCCA PER CHIUDERE)';
-      else liveStatusEl.textContent = 'BIRDEX LIVE · STANDBY';
+      if (isConnecting) liveStatusEl.textContent = 'CONNESSIONE';
+      else if (isConnected && agentMode === 'speaking') liveStatusEl.textContent = 'BIRDEX PARLA';
+      else if (isConnected) liveStatusEl.textContent = 'IN ASCOLTO';
+      else liveStatusEl.textContent = 'STANDBY';
     }
-    if (liveTranscriptEl && subText !== null) {
-      liveTranscriptEl.textContent = subText;
+    if (liveCaptionEl && captionText !== null) {
+      liveCaptionEl.textContent = captionText;
     }
   }
 
@@ -191,7 +211,7 @@
 
   // === CLIENT TOOLS ESEGUITI NEL BROWSER PER L'AGENTE ELEVENLABS ===
   async function execClientTool(name, args = {}) {
-    syncLiveStageUI(`◈ Consultazione: ${name}…`);
+    setToolPill(name);
     try {
       if (name === 'cerca_birddex') {
         const q = String(args.query || '').trim().toLowerCase();
@@ -358,7 +378,7 @@
     } catch (e) {
       return JSON.stringify({ errore: e?.message || 'Errore esecuzione tool' });
     } finally {
-      if (isConnected) syncLiveStageUI('Sessione attiva · parla liberamente');
+      setToolPill('');
     }
   }
 
@@ -444,8 +464,10 @@
           if (!text) return;
           if (msg?.source === 'user') {
             appendMessage('user', text);
+            syncLiveStageUI(`“${text}”`);
           } else {
             appendMessage('bot', text, 'Birdex · Live');
+            syncLiveStageUI(text);
           }
         },
         onError: (err) => {
@@ -514,13 +536,22 @@
   syncMuteUI();
   syncLiveStageUI('Tocca il microfono per avviare Birdex Live');
 
-  orbBtn?.addEventListener('click', () => {
+  const toggleLive = () => {
     if (isConnected || isConnecting) {
       stopLiveSession();
     } else {
       startLiveSession();
     }
+  };
+  orbBtn?.addEventListener('click', toggleLive);
+  callBtn?.addEventListener('click', toggleLive);
+
+  drawerBtn?.addEventListener('click', () => {
+    if (!drawerEl) return;
+    const hidden = drawerEl.classList.toggle('hidden');
+    drawerBtn.classList.toggle('active', !hidden);
   });
+  if (drawerBtn) drawerBtn.classList.add('active');
 
   muteToggleBtn?.addEventListener('click', () => {
     isMuted = !isMuted;
