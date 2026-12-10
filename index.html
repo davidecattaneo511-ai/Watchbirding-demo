@@ -1071,7 +1071,7 @@
         <span id="wbBxCreditsBadge" class="wb-bx-credits" title="Caratteri residui su ElevenLabs">EL · —</span>
       </div>
       <div class="wb-bx-actions">
-        <button id="wbBxVoiceToggleBtn" type="button" class="wb-bx-pill active">VOCE ON</button>
+        <button id="wbBxVoiceToggleBtn" type="button" class="wb-bx-pill active">AUDIO ON</button>
         <button id="wbBxCfgBtn" type="button" class="wb-bx-pill">API</button>
         <button id="wbBxClearBtn" type="button" class="wb-bx-pill">✕ Pulisci</button>
       </div>
@@ -1080,10 +1080,10 @@
     <div id="wbBxLowBanner" class="wb-bx-low-banner hidden"></div>
 
     <div id="wbBxCfgBox" class="wb-bx-cfg hidden">
-      <div class="wb-bx-sub">Chiavi salvate solo in locale nel browser (localStorage).</div>
+      <div class="wb-bx-sub">Inserisci l'Agent ID di ElevenLabs (agent_...). La API Key è opzionale (serve per il contatore crediti o agenti privati).</div>
       <div class="wb-bx-cfg-row">
-        <input id="wbBxGeminiIn" type="password" class="wb-bx-input" placeholder="Gemini API Key (riusa Scanner se già inserita)" />
-        <input id="wbBxElevenIn" type="password" class="wb-bx-input" placeholder="ElevenLabs API Key (per voce v4)" />
+        <input id="wbBxGeminiIn" type="text" class="wb-bx-input" placeholder="ElevenLabs Agent ID (es. agent_...)" />
+        <input id="wbBxElevenIn" type="password" class="wb-bx-input" placeholder="ElevenLabs API Key (opzionale)" />
         <button id="wbBxSaveCfgBtn" type="button" class="wb-bx-pill active">Salva</button>
       </div>
     </div>
@@ -1601,7 +1601,7 @@
   <script src="./js/core.js?v=20261208-1"></script>
   <script src="./js/guida.js?v=20261209-2"></script>
   <script src="./js/birddex.js?v=20261210-1"></script>
-  <script src="./js/birdex.js?v=20261210-3"></script>
+  <script src="./js/birdex.js?v=20261210-4"></script>
   <script src="./js/targets.js?v=20261209-1"></script>
   <script src="./js/scanner.js?v=20261203-2"></script>
   <script src="./js/nav.js?v=20261210-2"></script>
