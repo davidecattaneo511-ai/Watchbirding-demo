@@ -338,7 +338,7 @@ async function playBirdCry(sp) {
  * ============================================================================
  */
 function isNationalVoiceEligible(sp) {
-  return !!(sp && typeof sp.dexId === 'number' && sp.dexId >= 1 && sp.dexId <= 337);
+  return !!(sp && typeof sp.dexId === 'number' && sp.dexId >= 1 && sp.dexId <= 584);
 }
 
 function normalizeVoiceSlug(str) {
