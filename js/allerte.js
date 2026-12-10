@@ -421,6 +421,9 @@
       `);
     }
     if (otherItems.length) {
+      if (topLifers50.length) {
+        parts.push(`<div class="wb-alert-other-head">Altre segnalazioni in zona (${otherItems.length})</div>`);
+      }
       parts.push(otherItems.slice(0, 35).map(x => renderAlertCardHtml(x, false)).join(''));
     }
 
