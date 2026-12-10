@@ -44,7 +44,8 @@
   let latestTranscript = '';
   let lastMicToggleAt = 0;
   let chatHistory = [];
-  let activeGeminiModel = null;
+  let geminiCandidateModels = [];
+  let activeGeminiModelIdx = 0;
 
   let activeAudioCtx = null;
   let activeBufferSource = null;
@@ -199,10 +200,18 @@
     syncLiveStageUI();
   }
 
+  function unlockAudioContext() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx && !activeAudioCtx) activeAudioCtx = new AudioCtx();
+      if (activeAudioCtx && activeAudioCtx.state === 'suspended') activeAudioCtx.resume();
+    } catch (_) {}
+  }
+
   async function speakWithPokedexVoice(text, btnEl = null) {
     const key = getElevenKey();
     if (!key) {
-      if (typeof showToast === 'function') showToast('Inserisci la chiave ElevenLabs in ⚙ API');
+      if (typeof showToast === 'function') showToast('Inserisci la chiave ElevenLabs in API');
       return;
     }
 
@@ -211,6 +220,7 @@
       return;
     }
     stopSpeaking();
+    unlockAudioContext();
 
     const clean = stripForSpeech(text);
     if (!clean) return;
@@ -227,7 +237,8 @@
     syncLiveStageUI();
 
     try {
-      const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${ELEVEN_VOICE_ID}`, {
+      const ttsUrl = `https://api.elevenlabs.io/v1/text-to-speech/${ELEVEN_VOICE_ID}/stream?optimize_streaming_latency=3&output_format=mp3_44100_64`;
+      const res = await fetch(ttsUrl, {
         method: 'POST',
         headers: {
           'Accept': 'audio/mpeg',
@@ -368,24 +379,66 @@
     return coords;
   }
 
-  // === GEMINI AUTO-DISCOVERY (ALLINEATA A SCANNER.JS) ===
-  async function getActiveGeminiModel(apiKey) {
-    if (activeGeminiModel) return activeGeminiModel;
+  // === GEMINI AUTO-DISCOVERY + FALLBACK AUTOMATICO SU 429/503 ===
+  async function getGeminiCandidateModels(apiKey) {
+    if (geminiCandidateModels.length) return geminiCandidateModels;
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
     if (!res.ok) throw new Error(`API Key/Modelli HTTP ${res.status}`);
     const data = await res.json();
-    const valid = (data.models || []).filter(m =>
-      Array.isArray(m.supportedGenerationMethods) &&
-      m.supportedGenerationMethods.includes('generateContent') &&
-      !/tts|image|audio|embedding|aqa/i.test(m.name)
-    );
-    const pick =
-      valid.find(m => /flash/i.test(m.name) && !/lite/i.test(m.name)) ||
-      valid.find(m => /flash-lite/i.test(m.name)) ||
-      valid.find(m => /gemini/i.test(m.name));
-    if (!pick) throw new Error('Nessun modello Gemini attivo per questa chiave');
-    activeGeminiModel = pick.name.replace(/^models\//, '');
-    return activeGeminiModel;
+    const valid = (data.models || [])
+      .filter(m =>
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('generateContent') &&
+        !/tts|image|audio|embedding|aqa|robotics|computer-use/i.test(m.name)
+      )
+      .map(m => m.name.replace(/^models\//, ''));
+
+    // Ordina dando priorità ai modelli flash stabili (2.5-flash, 2.0-flash, flash-lite, altri)
+    const score = (name) => {
+      if (/^gemini-2\.5-flash$/i.test(name)) return 1;
+      if (/^gemini-2\.0-flash$/i.test(name)) return 2;
+      if (/flash/i.test(name) && !/lite|preview|exp/i.test(name)) return 3;
+      if (/flash-lite/i.test(name) && !/preview|exp/i.test(name)) return 4;
+      if (/flash/i.test(name)) return 5;
+      return 6;
+    };
+    valid.sort((a, b) => score(a) - score(b));
+    if (!valid.length) throw new Error('Nessun modello Gemini attivo per questa chiave');
+    geminiCandidateModels = valid;
+    activeGeminiModelIdx = 0;
+    return geminiCandidateModels;
+  }
+
+  async function callGeminiWithFallback(apiKey, bodyObj) {
+    const models = await getGeminiCandidateModels(apiKey);
+    let lastErr = null;
+    const maxTries = Math.min(models.length, 4);
+
+    for (let attempt = 0; attempt < maxTries; attempt++) {
+      const idx = (activeGeminiModelIdx + attempt) % models.length;
+      const modelName = models[idx];
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyObj)
+      });
+
+      if (res.ok) {
+        activeGeminiModelIdx = idx;
+        return { data: await res.json(), modelName };
+      }
+
+      const errTxt = await res.text().catch(() => '');
+      lastErr = new Error(`Gemini (${modelName}) HTTP ${res.status}: ${errTxt.slice(0, 140)}`);
+      // Se è sovraccarico / rate limit (429/503) o modello non supportato (400/404), prova il modello successivo
+      if ([400, 404, 429, 503].includes(res.status)) {
+        continue;
+      }
+      throw lastErr;
+    }
+    geminiCandidateModels = [];
+    throw lastErr || new Error('Tutti i modelli Gemini risultano occupati');
   }
 
   // === TOOLS DISPONIBILI A BIRDEX ===
@@ -630,31 +683,18 @@
     const typingEl = appendMessage('system', 'Consultazione archivi e segnalazioni…');
 
     try {
-      const modelName = await getActiveGeminiModel(gemKey);
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(gemKey)}`;
       const contents = JSON.parse(JSON.stringify(chatHistory));
       let finalReply = '';
       const usedTools = [];
 
       for (let step = 0; step < 4; step++) {
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-            contents,
-            tools: TOOL_DECLARATIONS,
-            generationConfig: { temperature: 0.55, maxOutputTokens: 650 }
-          })
+        const { data } = await callGeminiWithFallback(gemKey, {
+          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          contents,
+          tools: TOOL_DECLARATIONS,
+          generationConfig: { temperature: 0.55, maxOutputTokens: 650 }
         });
 
-        if (!res.ok) {
-          activeGeminiModel = null;
-          const errTxt = await res.text().catch(() => '');
-          throw new Error(`Gemini HTTP ${res.status}: ${errTxt.slice(0, 160)}`);
-        }
-
-        const data = await res.json();
         const cand = data?.candidates?.[0]?.content;
         const parts = Array.isArray(cand?.parts) ? cand.parts : [];
         const fnCalls = parts.filter(p => p.functionCall);
@@ -813,7 +853,8 @@
       if (ek) localStorage.setItem(ELEVEN_KEY_LS, ek);
       else localStorage.removeItem(ELEVEN_KEY_LS);
     } catch (_) {}
-    activeGeminiModel = null;
+    geminiCandidateModels = [];
+    activeGeminiModelIdx = 0;
     warnedLowCredits = false;
     refreshElevenCredits();
     cfgBox?.classList.add('hidden');
@@ -837,6 +878,7 @@
 
   formEl?.addEventListener('submit', (e) => {
     e.preventDefault();
+    unlockAudioContext();
     if (isListening) {
       teardownRecognition(true);
       return;
@@ -849,6 +891,7 @@
 
   section.querySelectorAll('[data-bx-prompt]').forEach(btn => {
     btn.addEventListener('click', () => {
+      unlockAudioContext();
       const p = btn.getAttribute('data-bx-prompt');
       if (p) askBirdex(p);
     });
