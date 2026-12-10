@@ -35,7 +35,7 @@
   <link rel="stylesheet" href="./css/medaglie.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/phylo.css?v=20261203-1" />
   <link rel="stylesheet" href="./css/schede.css?v=20261203-1" />
-  <link rel="stylesheet" href="./css/birdex.css?v=20261210-1" />
+  <link rel="stylesheet" href="./css/birdex.css?v=20261210-2" />
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- ==================== HEADER ==================== -->
@@ -1067,13 +1067,13 @@
   <div class="wb-card-panel wb-bx-shell">
     <div class="wb-bx-head">
       <div class="wb-bx-title-wrap">
-        <h2 style="font-size:18px;font-weight:800;margin:0;">Birdex</h2>
-        <span id="wbBxCreditsBadge" class="wb-bx-credits" title="Caratteri residui su ElevenLabs">EL: —</span>
+        <h2 style="font-size:18px;font-weight:800;margin:0;letter-spacing:-0.01em;">ASSISTENTE // BIRDEX</h2>
+        <span id="wbBxCreditsBadge" class="wb-bx-credits" title="Caratteri residui su ElevenLabs">EL · —</span>
       </div>
       <div class="wb-bx-actions">
-        <button id="wbBxVoiceToggleBtn" type="button" class="wb-bx-pill">♪ Voce OFF</button>
-        <button id="wbBxCfgBtn" type="button" class="wb-bx-pill">⚙ API</button>
-        <button id="wbBxClearBtn" type="button" class="wb-bx-pill">Pulisci</button>
+        <button id="wbBxVoiceToggleBtn" type="button" class="wb-bx-pill active">VOCE ON</button>
+        <button id="wbBxCfgBtn" type="button" class="wb-bx-pill">API</button>
+        <button id="wbBxClearBtn" type="button" class="wb-bx-pill">✕ Pulisci</button>
       </div>
     </div>
 
@@ -1088,18 +1088,40 @@
       </div>
     </div>
 
+    <!-- Stage Vocale stile Gemini Live (B&W minimal) -->
+    <div class="wb-bx-live-stage">
+      <div class="wb-bx-live-left">
+        <button id="wbBxOrbBtn" type="button" class="wb-bx-orb-btn" title="Tocca per parlare o fermare" aria-label="Microfono Birdex Live">
+          <svg id="wbBxIconMic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="23"/>
+            <line x1="8" y1="23" x2="16" y2="23"/>
+          </svg>
+          <svg id="wbBxIconStop" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="5" y="5" width="14" height="14" rx="2"/>
+          </svg>
+        </button>
+        <div class="wb-bx-live-meta">
+          <div id="wbBxLiveStatus" class="wb-bx-live-status">BIRDEX LIVE · STANDBY</div>
+          <div id="wbBxLiveTranscript" class="wb-bx-live-transcript">Tocca il microfono per parlare o scrivi qui sotto</div>
+        </div>
+      </div>
+      <div id="wbBxLiveBars" class="wb-bx-bars" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+      </div>
+    </div>
+
     <div class="wb-bx-chips">
-      <button type="button" class="wb-bx-chip" data-bx-prompt="Cosa c'è di interessante in zona oggi?">Avvistamenti oggi in zona</button>
-      <button type="button" class="wb-bx-chip" data-bx-prompt="Quali specie mancano alla Life List entro 50 km?">Lifer entro 50 km</button>
-      <button type="button" class="wb-bx-chip" data-bx-prompt="Analizza le rilevazioni acustiche della sessione Live.">Analisi Sonar Live</button>
-      <button type="button" class="wb-bx-chip" data-bx-prompt="Dati su Tarabuso, dove cercarlo e pagina sulla Guida.">Scheda Tarabuso + Guida</button>
+      <button type="button" class="wb-bx-chip" data-bx-prompt="Cosa c'è di interessante in zona oggi?">⌖ Avvistamenti oggi</button>
+      <button type="button" class="wb-bx-chip" data-bx-prompt="Quali specie mancano alla Life List entro 50 km?">◈ Lifer entro 50 km</button>
+      <button type="button" class="wb-bx-chip" data-bx-prompt="Analizza le rilevazioni acustiche della sessione Live.">▤ Analisi Sonar Live</button>
     </div>
 
     <div id="wbBxMessages" class="wb-bx-messages" aria-live="polite"></div>
 
     <form id="wbBxForm" class="wb-bx-compose">
-      <button id="wbBxMicBtn" type="button" class="wb-bx-pill hidden" title="Detta domanda vocale" aria-label="Microfono">🎤</button>
-      <input id="wbBxInput" type="text" class="wb-bx-compose-in" placeholder="Chiedi a Birdex (specie, avvistamenti, Guida, meteo)…" autocomplete="off" />
+      <input id="wbBxInput" type="text" class="wb-bx-compose-in" placeholder="Scrivi a Birdex (specie, avvistamenti, Guida, meteo)…" autocomplete="off" />
       <button id="wbBxSendBtn" type="submit" class="wb-bx-send-btn">Invia</button>
     </form>
   </div>
@@ -1579,10 +1601,10 @@
   <script src="./js/core.js?v=20261208-1"></script>
   <script src="./js/guida.js?v=20261209-2"></script>
   <script src="./js/birddex.js?v=20261210-1"></script>
-  <script src="./js/birdex.js?v=20261210-1"></script>
+  <script src="./js/birdex.js?v=20261210-2"></script>
   <script src="./js/targets.js?v=20261209-1"></script>
   <script src="./js/scanner.js?v=20261203-2"></script>
-  <script src="./js/nav.js?v=20261210-1"></script>
+  <script src="./js/nav.js?v=20261210-2"></script>
   <script src="./js/radio.js?v=20261203-2"></script>
   <script src="./js/radar.js?v=20261203-7"></script>
   <script src="./js/migrazioni.js?v=20261203-10"></script>

@@ -128,7 +128,7 @@
   const tabs = [
     { id: 'sonar',      label: 'Sonar' },
     { id: 'birddex',    label: 'BirdDex' },
-    { id: 'birdex',     label: 'Birdex' },
+    { id: 'birdex',     label: 'Assistente' },
     { id: 'radar',      label: 'Radar' },
     { id: 'migrazioni', label: 'Migrazioni' },
     { id: 'allerte',    label: 'Allerte' },

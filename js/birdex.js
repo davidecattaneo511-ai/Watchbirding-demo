@@ -1,6 +1,6 @@
 'use strict';
 
-/* === BIRDEX AGENT: CHAT ENCILOPEDICA + TOOLS REALI + VOCE ELEVENLABS V4 === */
+/* === ASSISTENTE BIRDEX: GEMINI LIVE + TOOLS REALI + VOCE ELEVENLABS V4 === */
 (function initWatchBirdingBirdex() {
   const section = document.getElementById('wbViewBirdex');
   if (!section) return;
@@ -12,13 +12,17 @@
   const ELEVEN_VOICE_ID = 'HFfzuPsXPz2XLXIyChqQ';
   const ELEVEN_MODEL_ID = 'eleven_v4';
   const LOW_CREDITS_THRESHOLD = 1000;
-  const GEMINI_MODEL = 'gemini-2.5-flash';
 
   const messagesEl = document.getElementById('wbBxMessages');
   const formEl = document.getElementById('wbBxForm');
   const inputEl = document.getElementById('wbBxInput');
   const sendBtn = document.getElementById('wbBxSendBtn');
-  const micBtn = document.getElementById('wbBxMicBtn');
+  const orbBtn = document.getElementById('wbBxOrbBtn');
+  const orbIconMic = document.getElementById('wbBxIconMic');
+  const orbIconStop = document.getElementById('wbBxIconStop');
+  const liveStatusEl = document.getElementById('wbBxLiveStatus');
+  const liveTranscriptEl = document.getElementById('wbBxLiveTranscript');
+  const liveBarsEl = document.getElementById('wbBxLiveBars');
   const voiceToggleBtn = document.getElementById('wbBxVoiceToggleBtn');
   const cfgBtn = document.getElementById('wbBxCfgBtn');
   const cfgBox = document.getElementById('wbBxCfgBox');
@@ -29,14 +33,23 @@
   const elevenIn = document.getElementById('wbBxElevenIn');
   const saveCfgBtn = document.getElementById('wbBxSaveCfgBtn');
 
-  let autoVoice = localStorage.getItem(AUTO_VOICE_LS) === '1';
+  // Auto-voce attiva di default (stile Gemini Live)
+  let autoVoice = localStorage.getItem(AUTO_VOICE_LS) !== '0';
   let remainingChars = null;
   let warnedLowCredits = false;
   let isBusy = false;
+  let isListening = false;
+  let isSpeaking = false;
+  let activeRec = null;
+  let latestTranscript = '';
+  let lastMicToggleAt = 0;
   let chatHistory = [];
+  let activeGeminiModel = null;
+
   let activeAudioCtx = null;
-  let activeAudioEl = null;
-  let activeObjectUrl = null;
+  let activeBufferSource = null;
+  let activeFallbackAudio = null;
+  let activeFallbackUrl = null;
   let activeSpeakBtn = null;
 
   const SYSTEM_PROMPT = [
@@ -46,7 +59,7 @@
     'Esempio perfetto del tuo tono: "Un esemplare è stato segnalato 2 giorni fa a 19 km da qui. C\'è una moderata probabilità di avvistarlo per ogni persona che riesca a staccarsi dal caffè entro l\'alba — è bene controllare i dati del Tarabuso sulla Guida a pagina XXX: molti birdwatcher tendono a scambiare una canna al vento per questo ardeide."',
     'Quando citi il libro di riferimento, chiamalo sempre e solo "Guida" (mai "Ricca" o altri titoli).',
     'Usa SEMPRE i tool disponibili per verificare specie, Life List, Target, rilevazioni Live, avvistamenti eBird/iNaturalist, stagionalità, meteo e numero di pagina della Guida prima di rispondere. Non inventare mai numeri di pagina o avvistamenti se i tool non li restituiscono.',
-    'Rispondi in italiano, in modo sintetico (max 3-5 frasi chiare, adatte anche alla lettura vocale), senza markdown eccessivo.'
+    'Rispondi in italiano, in modo sintetico (max 3-4 frasi chiare, naturali per la lettura vocale), senza emoji e senza markdown eccessivo.'
   ].join('\n');
 
   function esc(s) {
@@ -81,23 +94,47 @@
       .trim();
   }
 
+  function syncLiveStageUI(subText = null) {
+    if (orbBtn) {
+      orbBtn.classList.toggle('is-listening', isListening);
+      orbBtn.classList.toggle('is-speaking', isSpeaking);
+    }
+    if (orbIconMic && orbIconStop) {
+      const showStop = isListening || isSpeaking;
+      orbIconMic.classList.toggle('hidden', showStop);
+      orbIconStop.classList.toggle('hidden', !showStop);
+    }
+    if (liveBarsEl) {
+      liveBarsEl.classList.toggle('is-active', isListening || isSpeaking);
+    }
+    if (liveStatusEl) {
+      if (isListening) liveStatusEl.textContent = 'IN ASCOLTO · TOCCA PER INVIARE';
+      else if (isBusy) liveStatusEl.textContent = 'ELABORAZIONE DATI…';
+      else if (isSpeaking) liveStatusEl.textContent = 'VOCE BIRDEX · TOCCA PER FERMARE';
+      else liveStatusEl.textContent = 'BIRDEX LIVE · STANDBY';
+    }
+    if (liveTranscriptEl && subText !== null) {
+      liveTranscriptEl.textContent = subText;
+    }
+  }
+
   function syncVoiceToggleUI() {
     if (!voiceToggleBtn) return;
     voiceToggleBtn.classList.toggle('active', autoVoice);
-    voiceToggleBtn.textContent = autoVoice ? '♪ Voce ON' : '♪ Voce OFF';
+    voiceToggleBtn.textContent = autoVoice ? 'VOCE ON' : 'VOCE OFF';
   }
 
   function updateCreditsUI(rem) {
     remainingChars = typeof rem === 'number' && Number.isFinite(rem) ? Math.max(0, Math.round(rem)) : null;
     if (creditsBadge) {
       if (remainingChars === null) {
-        creditsBadge.textContent = getElevenKey() ? 'EL: —' : 'EL: N/D';
+        creditsBadge.textContent = getElevenKey() ? 'EL · —' : 'EL · N/D';
         creditsBadge.classList.remove('is-low');
       } else if (remainingChars < LOW_CREDITS_THRESHOLD) {
-        creditsBadge.textContent = `EL: ${remainingChars} · Mi sto esaurendo`;
+        creditsBadge.textContent = `EL · ${remainingChars} · MI STO ESAURENDO`;
         creditsBadge.classList.add('is-low');
       } else {
-        creditsBadge.textContent = `EL: ${remainingChars.toLocaleString('it-IT')}`;
+        creditsBadge.textContent = `EL · ${remainingChars.toLocaleString('it-IT')}`;
         creditsBadge.classList.remove('is-low');
       }
     }
@@ -106,7 +143,7 @@
     if (lowBanner) {
       lowBanner.classList.toggle('hidden', !isLow);
       if (isLow) {
-        lowBanner.textContent = `⚠ Mi sto esaurendo: restano solo ${remainingChars} caratteri su ElevenLabs (soglia < ${LOW_CREDITS_THRESHOLD}).`;
+        lowBanner.textContent = `◈ Mi sto esaurendo: restano ${remainingChars} caratteri su ElevenLabs (soglia < ${LOW_CREDITS_THRESHOLD}).`;
       }
     }
     if (isLow && !warnedLowCredits) {
@@ -114,7 +151,7 @@
       autoVoice = false;
       try { localStorage.setItem(AUTO_VOICE_LS, '0'); } catch (_) {}
       syncVoiceToggleUI();
-      appendMessage('system', `⚠ Mi sto esaurendo: crediti ElevenLabs sotto i ${LOW_CREDITS_THRESHOLD} caratteri (${remainingChars} rimasti). Lettura automatica disattivata.`);
+      appendMessage('system', `◈ Mi sto esaurendo: crediti ElevenLabs sotto i ${LOW_CREDITS_THRESHOLD} caratteri (${remainingChars} rimasti). Lettura automatica disattivata.`);
     }
   }
 
@@ -142,29 +179,34 @@
   }
 
   function stopSpeaking() {
-    if (activeAudioEl) {
-      try { activeAudioEl.pause(); activeAudioEl.currentTime = 0; } catch (_) {}
-      activeAudioEl = null;
+    isSpeaking = false;
+    if (activeBufferSource) {
+      try { activeBufferSource.onended = null; activeBufferSource.stop(); activeBufferSource.disconnect(); } catch (_) {}
+      activeBufferSource = null;
     }
-    if (activeObjectUrl) {
-      try { URL.revokeObjectURL(activeObjectUrl); } catch (_) {}
-      activeObjectUrl = null;
+    if (activeFallbackAudio) {
+      try { activeFallbackAudio.pause(); activeFallbackAudio.currentTime = 0; } catch (_) {}
+      activeFallbackAudio = null;
+    }
+    if (activeFallbackUrl) {
+      try { URL.revokeObjectURL(activeFallbackUrl); } catch (_) {}
+      activeFallbackUrl = null;
     }
     if (activeSpeakBtn) {
       activeSpeakBtn.textContent = '▶ Ascolta';
       activeSpeakBtn = null;
     }
+    syncLiveStageUI();
   }
 
   async function speakWithPokedexVoice(text, btnEl = null) {
     const key = getElevenKey();
     if (!key) {
-      if (typeof showToast === 'function') showToast('Inserisci la chiave ElevenLabs nelle impostazioni di Birdex');
-      if (cfgBox) cfgBox.classList.remove('hidden');
+      if (typeof showToast === 'function') showToast('Inserisci la chiave ElevenLabs in ⚙ API');
       return;
     }
 
-    if (activeSpeakBtn && activeSpeakBtn === btnEl) {
+    if (activeSpeakBtn && activeSpeakBtn === btnEl && isSpeaking) {
       stopSpeaking();
       return;
     }
@@ -174,13 +216,15 @@
     if (!clean) return;
 
     if (remainingChars !== null && remainingChars < LOW_CREDITS_THRESHOLD) {
-      appendMessage('system', `⚠ Mi sto esaurendo (${remainingChars} caratteri rimasti su ElevenLabs).`);
+      appendMessage('system', `◈ Mi sto esaurendo (${remainingChars} caratteri rimasti su ElevenLabs).`);
     }
 
+    isSpeaking = true;
     if (btnEl) {
-      btnEl.textContent = '… Carico';
+      btnEl.textContent = '…';
       activeSpeakBtn = btnEl;
     }
+    syncLiveStageUI();
 
     try {
       const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${ELEVEN_VOICE_ID}`, {
@@ -208,43 +252,53 @@
         throw new Error(`HTTP ${res.status} ${errTxt.slice(0, 120)}`);
       }
 
-      const blob = await res.blob();
-      const objUrl = URL.createObjectURL(blob);
-      activeObjectUrl = objUrl;
+      const arrayBuf = await res.arrayBuffer();
+      if (!isSpeaking) return; // Interrotto durante il fetch
 
-      const audio = new Audio(objUrl);
-      activeAudioEl = audio;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        if (!activeAudioCtx) activeAudioCtx = new AudioCtx();
+        if (activeAudioCtx.state === 'suspended') await activeAudioCtx.resume();
+        const audioBuf = await activeAudioCtx.decodeAudioData(arrayBuf.slice(0));
+        if (!isSpeaking) return;
 
-      // Filtro speaker Pokédex in tempo reale (300–3400 Hz + compressione)
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (AudioCtx) {
-          if (!activeAudioCtx) activeAudioCtx = new AudioCtx();
-          if (activeAudioCtx.state === 'suspended') await activeAudioCtx.resume();
-          const src = activeAudioCtx.createMediaElementSource(audio);
-          const hp = activeAudioCtx.createBiquadFilter();
-          hp.type = 'highpass';
-          hp.frequency.value = 300;
-          const lp = activeAudioCtx.createBiquadFilter();
-          lp.type = 'lowpass';
-          lp.frequency.value = 3400;
-          const comp = activeAudioCtx.createDynamicsCompressor();
-          comp.threshold.value = -18;
-          comp.ratio.value = 4;
-          const gain = activeAudioCtx.createGain();
-          gain.gain.value = 1.25;
-          src.connect(hp);
-          hp.connect(lp);
-          lp.connect(comp);
-          comp.connect(gain);
-          gain.connect(activeAudioCtx.destination);
-        }
-      } catch (_) {}
+        const src = activeAudioCtx.createBufferSource();
+        src.buffer = audioBuf;
+        const hp = activeAudioCtx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 300;
+        const lp = activeAudioCtx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 3400;
+        const comp = activeAudioCtx.createDynamicsCompressor();
+        comp.threshold.value = -18;
+        comp.ratio.value = 4;
+        const gain = activeAudioCtx.createGain();
+        gain.gain.value = 1.25;
 
-      if (btnEl) btnEl.textContent = '■ Stop';
-      audio.onended = () => stopSpeaking();
-      audio.onerror = () => stopSpeaking();
-      await audio.play();
+        src.connect(hp);
+        hp.connect(lp);
+        lp.connect(comp);
+        comp.connect(gain);
+        gain.connect(activeAudioCtx.destination);
+
+        activeBufferSource = src;
+        if (btnEl) btnEl.textContent = '■ Stop';
+        src.onended = () => {
+          if (activeBufferSource === src) stopSpeaking();
+        };
+        src.start(0);
+      } else {
+        const blob = new Blob([arrayBuf], { type: 'audio/mpeg' });
+        const objUrl = URL.createObjectURL(blob);
+        activeFallbackUrl = objUrl;
+        const audio = new Audio(objUrl);
+        activeFallbackAudio = audio;
+        if (btnEl) btnEl.textContent = '■ Stop';
+        audio.onended = () => stopSpeaking();
+        audio.onerror = () => stopSpeaking();
+        await audio.play();
+      }
 
       refreshElevenCredits();
     } catch (err) {
@@ -312,6 +366,26 @@
       });
     }
     return coords;
+  }
+
+  // === GEMINI AUTO-DISCOVERY (ALLINEATA A SCANNER.JS) ===
+  async function getActiveGeminiModel(apiKey) {
+    if (activeGeminiModel) return activeGeminiModel;
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+    if (!res.ok) throw new Error(`API Key/Modelli HTTP ${res.status}`);
+    const data = await res.json();
+    const valid = (data.models || []).filter(m =>
+      Array.isArray(m.supportedGenerationMethods) &&
+      m.supportedGenerationMethods.includes('generateContent') &&
+      !/tts|image|audio|embedding|aqa/i.test(m.name)
+    );
+    const pick =
+      valid.find(m => /flash/i.test(m.name) && !/lite/i.test(m.name)) ||
+      valid.find(m => /flash-lite/i.test(m.name)) ||
+      valid.find(m => /gemini/i.test(m.name));
+    if (!pick) throw new Error('Nessun modello Gemini attivo per questa chiave');
+    activeGeminiModel = pick.name.replace(/^models\//, '');
+    return activeGeminiModel;
   }
 
   // === TOOLS DISPONIBILI A BIRDEX ===
@@ -496,7 +570,7 @@
         parameters: {
           type: 'OBJECT',
           properties: {
-            query: { type: 'STRING', description: 'Nome italiano, scientifico o numero Dex (es. Tarabuso, Botaurus stellaris, 024)' }
+            query: { type: 'STRING', description: 'Nome italiano, scientifico o numero Dex' }
           },
           required: ['query']
         }
@@ -524,7 +598,7 @@
         parameters: {
           type: 'OBJECT',
           properties: {
-            nome_scientifico: { type: 'STRING', description: 'Nome scientifico della specie (es. Botaurus stellaris)' }
+            nome_scientifico: { type: 'STRING', description: 'Nome scientifico della specie' }
           },
           required: ['nome_scientifico']
         }
@@ -540,22 +614,24 @@
   async function askBirdex(userText) {
     const gemKey = getGeminiKey();
     if (!gemKey) {
-      appendMessage('system', 'Inserisci la tua Gemini API Key nelle impostazioni (⚙) di Birdex per iniziare a dialogare.');
+      appendMessage('system', 'Chiave Gemini mancante: aprirla da "API" in alto.');
       if (cfgBox) cfgBox.classList.remove('hidden');
       return;
     }
     if (isBusy) return;
     isBusy = true;
     if (sendBtn) sendBtn.disabled = true;
+    syncLiveStageUI(`"${userText}"`);
 
     appendMessage('user', userText);
     chatHistory.push({ role: 'user', parts: [{ text: userText }] });
     if (chatHistory.length > 20) chatHistory = chatHistory.slice(-20);
 
-    const typingEl = appendMessage('system', 'Birdex sta consultando archivi e segnalazioni…');
+    const typingEl = appendMessage('system', 'Consultazione archivi e segnalazioni…');
 
     try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(gemKey)}`;
+      const modelName = await getActiveGeminiModel(gemKey);
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(gemKey)}`;
       const contents = JSON.parse(JSON.stringify(chatHistory));
       let finalReply = '';
       const usedTools = [];
@@ -573,6 +649,7 @@
         });
 
         if (!res.ok) {
+          activeGeminiModel = null;
           const errTxt = await res.text().catch(() => '');
           throw new Error(`Gemini HTTP ${res.status}: ${errTxt.slice(0, 160)}`);
         }
@@ -608,6 +685,8 @@
       chatHistory.push({ role: 'model', parts: [{ text: finalReply }] });
 
       const metaLabel = usedTools.length ? `Birdex · ${Array.from(new Set(usedTools)).join(', ')}` : 'Birdex';
+      isBusy = false;
+      syncLiveStageUI('Tocca il microfono per parlare o scrivi qui sotto');
       appendMessage('bot', finalReply, { meta: metaLabel, autoSpeak: true });
     } catch (err) {
       if (typingEl) typingEl.remove();
@@ -615,13 +694,111 @@
     } finally {
       isBusy = false;
       if (sendBtn) sendBtn.disabled = false;
+      syncLiveStageUI();
     }
   }
+
+  // === MICROFONO GEMINI LIVE (SICURO, NON BLOCCA IL BROWSER) ===
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  function teardownRecognition(submitText) {
+    const rec = activeRec;
+    activeRec = null;
+    isListening = false;
+
+    if (rec) {
+      try {
+        rec.onresult = null;
+        rec.onerror = null;
+        rec.onend = null;
+        rec.abort();
+      } catch (_) {}
+    }
+
+    const toSend = (submitText ? latestTranscript : '').trim();
+    latestTranscript = '';
+    if (inputEl && toSend) inputEl.value = '';
+    syncLiveStageUI(toSend ? `"${toSend}"` : 'Tocca il microfono per parlare o scrivi qui sotto');
+
+    if (toSend) {
+      askBirdex(toSend);
+    }
+  }
+
+  function startListening() {
+    if (!SpeechRec) {
+      if (typeof showToast === 'function') showToast('Riconoscimento vocale non supportato su questo browser');
+      return;
+    }
+    if (isBusy) return;
+    stopSpeaking();
+
+    try {
+      const rec = new SpeechRec();
+      rec.lang = 'it-IT';
+      rec.continuous = false;
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+
+      latestTranscript = '';
+      activeRec = rec;
+      isListening = true;
+      syncLiveStageUI('In ascolto…');
+
+      rec.onresult = (ev) => {
+        let full = '';
+        for (let i = 0; i < ev.results.length; i++) {
+          full += ev.results[i][0]?.transcript || '';
+        }
+        latestTranscript = full.trim();
+        if (inputEl) inputEl.value = latestTranscript;
+        if (liveTranscriptEl && latestTranscript) {
+          liveTranscriptEl.textContent = latestTranscript;
+        }
+      };
+
+      rec.onerror = () => {
+        if (activeRec === rec) teardownRecognition(false);
+      };
+
+      rec.onend = () => {
+        if (activeRec === rec) teardownRecognition(true);
+      };
+
+      rec.start();
+    } catch (_) {
+      teardownRecognition(false);
+    }
+  }
+
+  orbBtn?.addEventListener('click', () => {
+    const now = Date.now();
+    if (now - lastMicToggleAt < 280) return;
+    lastMicToggleAt = now;
+
+    // Sblocca AudioContext sul gesto utente per l'autoplay vocale successivo
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx && !activeAudioCtx) activeAudioCtx = new AudioCtx();
+      if (activeAudioCtx && activeAudioCtx.state === 'suspended') activeAudioCtx.resume();
+    } catch (_) {}
+
+    if (isSpeaking) {
+      stopSpeaking();
+      return;
+    }
+    if (isListening) {
+      teardownRecognition(true);
+      return;
+    }
+    startListening();
+  });
 
   // === EVENTI UI ===
   if (geminiIn) geminiIn.value = getGeminiKey();
   if (elevenIn) elevenIn.value = getElevenKey();
   syncVoiceToggleUI();
+  syncLiveStageUI('Tocca il microfono per parlare o scrivi qui sotto');
 
   cfgBtn?.addEventListener('click', () => {
     cfgBox?.classList.toggle('hidden');
@@ -636,10 +813,11 @@
       if (ek) localStorage.setItem(ELEVEN_KEY_LS, ek);
       else localStorage.removeItem(ELEVEN_KEY_LS);
     } catch (_) {}
+    activeGeminiModel = null;
     warnedLowCredits = false;
     refreshElevenCredits();
     cfgBox?.classList.add('hidden');
-    if (typeof showToast === 'function') showToast('Impostazioni Birdex salvate');
+    if (typeof showToast === 'function') showToast('Impostazioni Assistente salvate');
   });
 
   voiceToggleBtn?.addEventListener('click', () => {
@@ -650,6 +828,7 @@
   });
 
   clearBtn?.addEventListener('click', () => {
+    teardownRecognition(false);
     stopSpeaking();
     chatHistory = [];
     if (messagesEl) messagesEl.innerHTML = '';
@@ -658,6 +837,10 @@
 
   formEl?.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (isListening) {
+      teardownRecognition(true);
+      return;
+    }
     const q = (inputEl?.value || '').trim();
     if (!q) return;
     inputEl.value = '';
@@ -671,52 +854,15 @@
     });
   });
 
-  // Microfono Push-to-Talk (SpeechRecognition)
-  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (micBtn && SpeechRec) {
-    let rec = null;
-    let listening = false;
-    micBtn.classList.remove('hidden');
-    micBtn.addEventListener('click', () => {
-      if (listening && rec) {
-        rec.stop();
-        return;
-      }
-      rec = new SpeechRec();
-      rec.lang = 'it-IT';
-      rec.interimResults = false;
-      rec.maxAlternatives = 1;
-      listening = true;
-      micBtn.classList.add('active');
-      micBtn.textContent = '●';
-      rec.onresult = (ev) => {
-        const transcript = ev?.results?.[0]?.[0]?.transcript || '';
-        if (transcript && inputEl) {
-          inputEl.value = transcript;
-          askBirdex(transcript);
-          inputEl.value = '';
-        }
-      };
-      rec.onend = () => {
-        listening = false;
-        micBtn.classList.remove('active');
-        micBtn.textContent = '🎤';
-      };
-      rec.onerror = () => {
-        listening = false;
-        micBtn.classList.remove('active');
-        micBtn.textContent = '🎤';
-      };
-      rec.start();
-    });
-  }
-
   // Messaggio iniziale + refresh crediti all'apertura tab
   appendMessage('bot', 'Sistema Birdex operativo. I dati di BirdDex, eBird, iNaturalist, meteo e Guida sono indicizzati per qualsiasi quesito ornitologico.');
 
   const obs = new MutationObserver(() => {
     if (section.classList.contains('active')) {
       refreshElevenCredits();
+    } else {
+      if (isListening) teardownRecognition(false);
+      if (isSpeaking) stopSpeaking();
     }
   });
   obs.observe(section, { attributes: true, attributeFilter: ['class'] });
