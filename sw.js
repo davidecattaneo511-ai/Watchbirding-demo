@@ -1,5 +1,5 @@
 
-const CACHE_NAME = 'watchbirding-offline-v28';
+const CACHE_NAME = 'watchbirding-offline-v29';
 const PRIVATE_CARDS_CACHE = 'wb-private-cards-v1';
 
 const CORE_ASSETS = [

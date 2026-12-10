@@ -214,15 +214,18 @@
     setToolPill(name);
     try {
       if (name === 'cerca_birddex') {
-        const q = String(args.query || '').trim().toLowerCase();
+        const qRaw = String(args.query || '').trim().toLowerCase();
+        const tokens = qRaw.split(/\s+/).filter(t => t.length >= 3);
         const pool = typeof getAllCatalogSpeciesUnique === 'function' ? getAllCatalogSpeciesUnique() : [];
         const seenSet = typeof getSeenSet === 'function' ? getSeenSet() : new Set();
         const targetSet = typeof getTargetSet === 'function' ? getTargetSet() : new Set();
 
         const hits = pool.filter(sp => {
-          const hay = `${sp.dexNum || ''} ${sp.it || ''} ${sp.sci || ''} ${sp.en || ''} ${sp.group || ''}`.toLowerCase();
-          return q && hay.includes(q);
-        }).slice(0, 6);
+          const hay = `${sp.dexNum || ''} ${sp.it || ''} ${sp.sci || ''} ${sp.en || ''} ${sp.group || ''} ${sp.family || ''}`.toLowerCase();
+          if (qRaw && hay.includes(qRaw)) return true;
+          if (tokens.length && tokens.every(t => hay.includes(t.slice(0, Math.max(4, t.length - 1))))) return true;
+          return false;
+        }).slice(0, 8);
 
         return JSON.stringify({
           trovate: hits.map(sp => {
@@ -291,6 +294,26 @@
           }
         }
 
+        const enrichSighting = (rawSci, rawName, fonte, luogo, data, dist) => {
+          const sp = typeof findSpeciesBySci === 'function' ? findSpeciesBySci(rawSci) : null;
+          const sciExact = sp?.sci || rawSci;
+          const k = typeof normSci === 'function' ? normSci(sciExact) : String(sciExact || '').toLowerCase();
+          const guida = sp && typeof getGuideRef === 'function' ? getGuideRef(sp) : null;
+          const targetSet = typeof getTargetSet === 'function' ? getTargetSet() : new Set();
+          return {
+            fonte,
+            nome_it: sp?.it || rawName || sciExact,
+            sci: sciExact,
+            gruppo: sp?.group || sp?.family || '',
+            luogo,
+            data,
+            distanza_km: dist,
+            lifer_mancante: !seenSet.has(k),
+            specie_target: targetSet.has(k),
+            guida_pagina: guida && guida.hasRef ? guida.page : null
+          };
+        };
+
         const out = [];
         const tasks = [];
         if (ebirdKey) {
@@ -303,17 +326,8 @@
               .then(arr => {
                 if (!Array.isArray(arr)) return;
                 arr.slice(0, 20).forEach(o => {
-                  const k = typeof normSci === 'function' ? normSci(o.sciName) : String(o.sciName || '').toLowerCase();
                   const dist = typeof wbHaversineKm === 'function' ? Math.round(wbHaversineKm(coords.lat, coords.lon, Number(o.lat), Number(o.lng))) : null;
-                  out.push({
-                    fonte: 'eBird',
-                    nome: o.comName,
-                    sci: o.sciName,
-                    luogo: o.locName,
-                    data: o.obsDt,
-                    distanza_km: dist,
-                    lifer_mancante: !seenSet.has(k)
-                  });
+                  out.push(enrichSighting(o.sciName, o.comName, 'eBird', o.locName, o.obsDt, dist));
                 });
               }).catch(() => {})
           );
@@ -329,20 +343,11 @@
             .then(j => {
               (j?.results || []).forEach(obs => {
                 const sci = obs?.taxon?.name || '';
-                const k = typeof normSci === 'function' ? normSci(sci) : sci.toLowerCase();
                 const c = obs?.geojson?.coordinates;
                 const dist = Array.isArray(c) && typeof wbHaversineKm === 'function'
                   ? Math.round(wbHaversineKm(coords.lat, coords.lon, Number(c[1]), Number(c[0])))
                   : null;
-                out.push({
-                  fonte: 'iNaturalist',
-                  nome: obs?.taxon?.preferred_common_name || sci,
-                  sci,
-                  luogo: obs.place_guess || 'Zona locale',
-                  data: obs.observed_on || '',
-                  distanza_km: dist,
-                  lifer_mancante: !seenSet.has(k)
-                });
+                out.push(enrichSighting(sci, obs?.taxon?.preferred_common_name || sci, 'iNaturalist', obs.place_guess || 'Zona locale', obs.observed_on || '', dist));
               });
             }).catch(() => {})
         );
