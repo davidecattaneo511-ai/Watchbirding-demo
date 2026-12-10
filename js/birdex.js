@@ -394,7 +394,7 @@
     if (isConnecting || isConnected) return;
 
     isConnecting = true;
-    syncLiveStageUI('Connessione audio full-duplex…');
+    syncLiveStageUI('Richiesta microfono e caricamento SDK…');
 
     try {
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
@@ -405,10 +405,11 @@
       const Conversation = mod?.Conversation || mod?.default?.Conversation;
       if (!Conversation) throw new Error('SDK @elevenlabs/client non caricato');
 
+      syncLiveStageUI('Connessione a ElevenLabs Agent…');
       const apiKey = getElevenKey();
       const signedUrl = await fetchSignedUrlIfPrivate(agentId, apiKey);
 
-      const sessionOpts = {
+      const baseOpts = {
         ...(signedUrl ? { signedUrl } : { agentId }),
         clientTools: {
           cerca_birddex: (params) => execClientTool('cerca_birddex', params),
@@ -422,20 +423,16 @@
           isConnected = true;
           agentMode = 'listening';
           syncLiveStageUI('Sessione attiva · parla liberamente');
-          if (conversation && typeof conversation.setVolume === 'function') {
-            conversation.setVolume({ volume: isMuted ? 0 : 1 });
-          }
-          if (initialText && conversation && typeof conversation.sendUserMessage === 'function') {
-            appendMessage('user', initialText);
-            conversation.sendUserMessage(initialText);
-          }
         },
-        onDisconnect: () => {
+        onDisconnect: (info) => {
           isConnecting = false;
           isConnected = false;
           agentMode = 'idle';
           conversation = null;
           syncLiveStageUI('Tocca il microfono per avviare Birdex Live');
+          if (info && info.reason && info.reason !== 'user') {
+            appendMessage('system', `Sessione chiusa (${info.reason}${info.message ? `: ${info.message}` : ''}).`);
+          }
           refreshElevenCredits();
         },
         onModeChange: (m) => {
@@ -452,12 +449,27 @@
           }
         },
         onError: (err) => {
-          const m = typeof err === 'string' ? err : (err?.message || 'Errore sessione ElevenLabs');
+          const m = typeof err === 'string' ? err : (err?.message || JSON.stringify(err));
           appendMessage('system', `Errore Birdex Live: ${m}`);
         }
       };
 
-      conversation = await Conversation.startSession(sessionOpts);
+      try {
+        conversation = await Conversation.startSession({ ...baseOpts, connectionType: 'websocket' });
+      } catch (wsErr) {
+        conversation = await Conversation.startSession(baseOpts);
+      }
+
+      isConnecting = false;
+      isConnected = true;
+      if (conversation && typeof conversation.setVolume === 'function') {
+        try { await conversation.setVolume({ volume: isMuted ? 0 : 1 }); } catch (_) {}
+      }
+      if (initialText && conversation && typeof conversation.sendUserMessage === 'function') {
+        appendMessage('user', initialText);
+        try { await conversation.sendUserMessage(initialText); } catch (_) {}
+      }
+      syncLiveStageUI('Sessione attiva · parla liberamente');
     } catch (err) {
       isConnecting = false;
       isConnected = false;
