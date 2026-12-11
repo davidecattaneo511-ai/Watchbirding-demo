@@ -44,19 +44,70 @@
     });
   }
 
+  function encodeLifeBits(lifeJson) {
+    if (!lifeJson || !Array.isArray(window.SPECIES) || !window.SPECIES.length) return null;
+    try {
+      const arr = JSON.parse(lifeJson);
+      if (!Array.isArray(arr) || !arr.length) return null;
+      const set = new Set(arr.map((s) => String(s).toLowerCase()));
+      const bytes = new Uint8Array(Math.ceil(window.SPECIES.length / 8));
+      const matched = new Set();
+      window.SPECIES.forEach((sp, idx) => {
+        const sci = String(sp?.sci || '').toLowerCase();
+        if (sci && set.has(sci)) {
+          bytes[idx >> 3] |= (1 << (idx & 7));
+          matched.add(sci);
+        }
+      });
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      const extra = arr.filter((s) => !matched.has(String(s).toLowerCase()));
+      return { bits: btoa(bin), count: arr.length, extra };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function decodeLifeBits(bits, extra) {
+    if (!bits || !Array.isArray(window.SPECIES)) return null;
+    try {
+      const bin = atob(bits);
+      const out = [];
+      for (let idx = 0; idx < window.SPECIES.length; idx++) {
+        const byteIdx = idx >> 3;
+        if (byteIdx < bin.length && (bin.charCodeAt(byteIdx) & (1 << (idx & 7)))) {
+          if (window.SPECIES[idx]?.sci) out.push(window.SPECIES[idx].sci);
+        }
+      }
+      if (Array.isArray(extra)) {
+        extra.forEach((s) => {
+          if (typeof s === 'string' && s) out.push(s);
+        });
+      }
+      return out;
+    } catch (_) {
+      return null;
+    }
+  }
+
   function buildSyncPayload() {
     const data = {};
     SYNC_KEYS.forEach((k) => {
       const val = localStorage.getItem(k);
       if (val !== null && val !== '') data[k] = val;
     });
-    // Include lifelist if compact enough for a single QR code
     const life = localStorage.getItem('wb_lifelist_sci');
-    if (life) {
-      const candidate = JSON.stringify({ wbSync: 1, data: { ...data, wb_lifelist_sci: life } });
-      if (candidate.length <= 2100) data.wb_lifelist_sci = life;
+    const encoded = encodeLifeBits(life);
+    const payload = { wbSync: 1, data };
+    if (encoded) {
+      payload.lifeBits = encoded.bits;
+      payload.lifeCount = encoded.count;
+      if (encoded.extra.length) {
+        const withExtra = JSON.stringify({ ...payload, lifeExtra: encoded.extra });
+        if (withExtra.length <= 2400) payload.lifeExtra = encoded.extra;
+      }
     }
-    return JSON.stringify({ wbSync: 1, data });
+    return JSON.stringify(payload);
   }
 
   function applySyncPayload(rawText) {
@@ -75,6 +126,14 @@
       localStorage.setItem(k, v);
       count++;
     });
+
+    if (parsed.lifeBits) {
+      const lifeArr = decodeLifeBits(parsed.lifeBits, parsed.lifeExtra);
+      if (lifeArr && lifeArr.length) {
+        localStorage.setItem('wb_lifelist_sci', JSON.stringify(lifeArr));
+        count++;
+      }
+    }
 
     const xcInp = document.getElementById('xcApiKeyInput');
     if (xcInp && parsed.data.wb_xenocanto_api_key) xcInp.value = parsed.data.wb_xenocanto_api_key;
@@ -112,14 +171,16 @@
         () => typeof window.qrcode === 'function'
       );
       const payload = buildSyncPayload();
-      const qr = window.qrcode(0, 'M');
+      const parsedInfo = JSON.parse(payload);
+      const ecLevel = payload.length > 1000 ? 'L' : 'M';
+      const qr = window.qrcode(0, ecLevel);
       qr.addData(payload);
       qr.make();
       qrBox.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
       const svg = qrBox.querySelector('svg');
       if (svg) {
-        svg.style.width = '196px';
-        svg.style.height = '196px';
+        svg.style.width = '220px';
+        svg.style.height = '220px';
         svg.style.background = '#ffffff';
         svg.style.borderRadius = '12px';
         svg.style.padding = '8px';
@@ -127,7 +188,8 @@
       outWrap.classList.remove('hidden');
       if (statusEl) {
         statusEl.classList.remove('hidden');
-        statusEl.textContent = `QR pronto (${payload.length} byte). Inquadralo con il BirdDex!`;
+        const lifeNote = parsedInfo.lifeCount ? ` · Life List: ${parsedInfo.lifeCount} specie` : '';
+        statusEl.textContent = `QR pronto (${payload.length} byte${lifeNote}). Inquadralo con il BirdDex!`;
       }
     } catch (err) {
       if (statusEl) {
