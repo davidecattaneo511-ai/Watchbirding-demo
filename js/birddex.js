@@ -689,9 +689,15 @@ let birdnetEventSource = null;
 let birdnetPollTimer = null;
 const seenBirdnetIds = new Set();
 
+function getDefaultBirdNetUrl() {
+  return /Android/i.test(navigator.userAgent || '')
+    ? 'http://127.0.0.1:8080'
+    : 'http://127.0.0.1:8081';
+}
+
 function normalizeBirdNetUrl(raw) {
   let clean = String(raw || '').trim();
-  if (!clean) clean = 'http://127.0.0.1:8081';
+  if (!clean) clean = getDefaultBirdNetUrl();
   if (!/^https?:\/\//i.test(clean)) clean = `http://${clean}`;
   clean = clean.replace(/\/+$/, '').replace(/\/api(?:\/v2.*)?$/i, '');
   return clean;
@@ -2422,7 +2428,7 @@ function bindEvents() {
   });
   document.getElementById('birdnetConnectBtn')?.addEventListener('click', () => {
     const inp = document.getElementById('birdnetUrlInput');
-    connectBirdNetGo(inp?.value || 'http://127.0.0.1:8081');
+    connectBirdNetGo(inp?.value || getDefaultBirdNetUrl());
   });
   document.getElementById('birdnetDisconnectBtn')?.addEventListener('click', () => {
     const inp = document.getElementById('birdnetUrlInput');
@@ -2434,7 +2440,7 @@ function bindEvents() {
   document.getElementById('birdnetUrlInput')?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      connectBirdNetGo(e.target.value || 'http://127.0.0.1:8081');
+      connectBirdNetGo(e.target.value || getDefaultBirdNetUrl());
     }
   });
   document.getElementById('simulateOnceBtn')?.addEventListener('click', () => {
@@ -2861,6 +2867,24 @@ function init() {
     renderAll(true);
     connectBirdNetGo(state.birdnetUrl, { silent: true });
   } else {
+    if (/Android/i.test(navigator.userAgent || '')) {
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 1500) : null;
+      fetch('http://127.0.0.1:8080/api/v2/detections?limit=1', {
+        cache: 'no-store',
+        signal: ctrl ? ctrl.signal : undefined
+      })
+        .then((res) => {
+          if (timer) clearTimeout(timer);
+          if (!res.ok) return;
+          const inp = document.getElementById('birdnetUrlInput');
+          if (inp && !inp.value) inp.value = 'http://127.0.0.1:8080';
+          connectBirdNetGo('http://127.0.0.1:8080', { silent: true });
+        })
+        .catch(() => {
+          if (timer) clearTimeout(timer);
+        });
+    }
     // Popola la sessione Live iniziale con 5 canti realistici dal davanzale
     const now = Date.now();
     const initialSeeds = [

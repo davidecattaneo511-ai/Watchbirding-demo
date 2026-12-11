@@ -1,11 +1,48 @@
 
-const CACHE_NAME = 'watchbirding-offline-v29';
+const CACHE_NAME = 'watchbirding-offline-v30';
 const PRIVATE_CARDS_CACHE = 'wb-private-cards-v1';
 
 const CORE_ASSETS = [
   './',
   './index.html',
-  './manifest.json'
+  './manifest.json',
+  './birdex.csv',
+  './cards.json',
+  './audio_birdex/index.json',
+  './audio_xc/index.json',
+  './css/base.css',
+  './css/nav.css',
+  './css/birddex.css',
+  './css/birdex.css',
+  './css/scanner.css',
+  './css/radio.css',
+  './css/radar.css',
+  './css/migrazioni.css',
+  './css/allerte.css',
+  './css/uscita.css',
+  './css/map.css',
+  './css/squadra.css',
+  './css/medaglie.css',
+  './css/phylo.css',
+  './css/schede.css',
+  './js/core.js',
+  './js/guida.js',
+  './js/birddex.js',
+  './js/birdex.js',
+  './js/targets.js',
+  './js/scanner.js',
+  './js/nav.js',
+  './js/radio.js',
+  './js/radar.js',
+  './js/migrazioni.js',
+  './js/allerte.js',
+  './js/uscita.js',
+  './js/map.js',
+  './js/squadra.js',
+  './js/medaglie.js',
+  './js/phylo.js',
+  './js/schede.js',
+  './js/qrsync.js'
 ];
 
 self.addEventListener('install', (event) => {

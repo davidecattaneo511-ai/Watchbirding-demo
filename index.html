@@ -822,8 +822,46 @@
           </button>
         </div>
         <p id="birdnetStatusText" class="font-mono-tech text-[10px] text-muted-theme leading-snug">
-          Punta al bridge locale su PC (<code>http://127.0.0.1:8081</code>) o al tunnel HTTPS (<code>https://....trycloudflare.com</code>) per usare anche il microfono dell'iPhone.
+          Su BirdDex (Termux) usa <code>http://127.0.0.1:8080</code>, oppure <code>http://127.0.0.1:8081</code> per il bridge su PC.
         </p>
+      </div>
+
+      <!-- QR Sync (iPhone -> BirdDex) -->
+      <div class="surface-bg border border-theme rounded-2xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold">QR Sync · iPhone ⇄ BirdDex</span>
+          <span class="font-mono-tech text-[9.5px] text-muted-theme">API &amp; Impostazioni</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="wbQrExportBtn" type="button" class="pill-inverted px-2.5 py-1.5 rounded-lg text-xs font-semibold">Genera QR</button>
+          <button id="wbQrScanBtn" type="button" class="pill-outline px-2.5 py-1.5 rounded-lg text-xs font-semibold">Scansiona QR</button>
+          <button id="wbQrCopyBtn" type="button" class="pill-outline px-2 py-1.5 rounded-lg text-[11px] font-medium">Copia</button>
+          <button id="wbQrPasteBtn" type="button" class="pill-outline px-2 py-1.5 rounded-lg text-[11px] font-medium">Incolla</button>
+        </div>
+        <div id="wbQrExportWrap" class="hidden flex justify-center pt-1">
+          <div id="wbQrCodeBox"></div>
+        </div>
+        <div id="wbQrScanWrap" class="hidden space-y-2 pt-1">
+          <video id="wbQrVideo" playsinline muted class="w-full max-h-52 rounded-xl border border-theme object-cover bg-black"></video>
+          <button id="wbQrStopScanBtn" type="button" class="pill-outline px-2.5 py-1 rounded-lg text-xs font-medium">Chiudi fotocamera</button>
+        </div>
+        <p id="wbQrStatus" class="hidden font-mono-tech text-[10px] text-muted-theme leading-snug"></p>
+      </div>
+
+      <!-- Pacchetto Offline Locale -->
+      <div class="surface-bg border border-theme rounded-2xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold">Pacchetto Offline Completo</span>
+          <span class="font-mono-tech text-[9.5px] text-muted-theme">Cache Locale</span>
+        </div>
+        <label class="flex items-center gap-2 text-[11px] text-muted-theme cursor-pointer">
+          <input id="wbOfflineGlbCheck" type="checkbox" class="rounded" />
+          Includi Medaglie 3D (.glb, ~175 MB)
+        </label>
+        <div class="flex items-center gap-2">
+          <button id="wbOfflinePackBtn" type="button" class="pill-inverted px-3 py-1.5 rounded-xl text-xs font-semibold">Scarica Tutto in Locale</button>
+        </div>
+        <p id="wbOfflineStatus" class="hidden font-mono-tech text-[10px] text-muted-theme leading-snug"></p>
       </div>
 
       <!-- Audio Pro: Xeno-Canto API Key (Opzionale) -->
@@ -1647,6 +1685,7 @@
   <script src="./js/medaglie.js?v=20261203-2"></script>
   <script src="./js/phylo.js?v=20261203-2"></script>
   <script src="./js/schede.js?v=20261203-2"></script>
+  <script src="./js/qrsync.js?v=20261211-1"></script>
   <script>
     if ('serviceWorker' in navigator && /^https?:$/i.test(location.protocol)) {
       var hadCtrl = Boolean(navigator.serviceWorker.controller);
