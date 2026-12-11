@@ -391,7 +391,7 @@
           artEl.innerHTML = buildMedalFallbackHTML(false);
         }
         finish();
-      }, 20000);
+      }, 45000);
 
       mv.addEventListener('load', onLoaded, { once: true });
       mv.addEventListener('error', onError, { once: true });

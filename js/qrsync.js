@@ -19,14 +19,14 @@
   ];
 
   const MEDAL_GLB_FILES = [
-    './medaglia_corteccia.glb',
-    './medaglia_fronda.glb',
-    './medaglia_garzaia.glb',
-    './medaglia_lanca.glb',
-    './medaglia_luna.glb',
-    './medaglia_picchiata.glb',
-    './medaglia_tuffo.glb',
-    './medaglia_vetta.glb'
+    './3d_models/medaglia_corteccia.glb',
+    './3d_models/medaglia_fronda.glb',
+    './3d_models/medaglia_garzaia.glb',
+    './3d_models/medaglia_lanca.glb',
+    './3d_models/medaglia_luna.glb',
+    './3d_models/medaglia_picchiata.glb',
+    './3d_models/medaglia_tuffo.glb',
+    './3d_models/medaglia_vetta.glb'
   ];
 
   let scanStream = null;

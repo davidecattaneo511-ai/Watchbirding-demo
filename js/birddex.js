@@ -691,7 +691,7 @@ const seenBirdnetIds = new Set();
 
 function getDefaultBirdNetUrl() {
   return /Android/i.test(navigator.userAgent || '')
-    ? 'http://127.0.0.1:8080'
+    ? 'http://localhost:8080'
     : 'http://127.0.0.1:8081';
 }
 
@@ -2869,8 +2869,8 @@ function init() {
   } else {
     if (/Android/i.test(navigator.userAgent || '')) {
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), 1500) : null;
-      fetch('http://127.0.0.1:8080/api/v2/detections?limit=1', {
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 2000) : null;
+      fetch('http://localhost:8080/api/v2/detections?limit=1', {
         cache: 'no-store',
         signal: ctrl ? ctrl.signal : undefined
       })
@@ -2878,8 +2878,8 @@ function init() {
           if (timer) clearTimeout(timer);
           if (!res.ok) return;
           const inp = document.getElementById('birdnetUrlInput');
-          if (inp && !inp.value) inp.value = 'http://127.0.0.1:8080';
-          connectBirdNetGo('http://127.0.0.1:8080', { silent: true });
+          if (inp && !inp.value) inp.value = 'http://localhost:8080';
+          connectBirdNetGo('http://localhost:8080', { silent: true });
         })
         .catch(() => {
           if (timer) clearTimeout(timer);
