@@ -4,7 +4,7 @@
 
   html, body {
     max-width: 100vw !important;
-    overflow-x: hidden !important;
+    overflow-x: clip !important;
   }
 
   /* 1. Header con z-index 40: resta visibile in Scanner (35), ma va SOTTO al BirdDex fullscreen (1200) */
