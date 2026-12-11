@@ -41,6 +41,7 @@
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       transition: background-color 0.2s ease, color 0.2s ease;
       overflow-x: hidden;
+      overscroll-behavior: none;
     }
 
     .font-mono-tech {
